@@ -129,6 +129,14 @@ final class ReaderShelfPresentation: ObservableObject {
         return projection?.books
     }
 
+    func displayBooks(for key: ReaderShelfProjectionKey) -> [ReaderBook]? {
+        guard let projection else { return nil }
+        if projection.key == key || projection.key.query == key.query {
+            return projection.books
+        }
+        return nil
+    }
+
     func failure(for key: ReaderShelfProjectionKey) -> String? {
         guard request?.key == key else { return nil }
         return request?.error

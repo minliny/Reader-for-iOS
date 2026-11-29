@@ -579,7 +579,7 @@ struct ReaderRuleSubscriptionPanel: View {
                         ReaderPageState(title: "原操作待核对", detail: failure,
                             actionTitle: "重新读取原操作", action: state.rereadIntent)
                     }
-                    if state.loading { ReaderPageState(title: "正在读取订阅", loading: true) }
+                    if state.loading, state.subscriptions.isEmpty { ReaderPageState(title: "正在读取订阅", loading: true) }
                     if let failure = state.listFailure {
                         ReaderPageState(title: "订阅列表读取失败", detail: failure, actionTitle: "重试", action: state.refresh)
                     } else if state.loaded, state.subscriptions.isEmpty, !state.loading {

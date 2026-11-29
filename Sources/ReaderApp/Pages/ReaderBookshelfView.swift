@@ -46,7 +46,7 @@ struct ReaderBookshelfView: View {
     private var projectionKey: ReaderShelfProjectionKey { presentation.key(model: model, keyword: query) }
     private var resolvedBooks: [ReaderBook]? {
         if model.libraryService is any ReaderLibraryFeatures {
-            return presentation.books(for: projectionKey)
+            return presentation.displayBooks(for: projectionKey)
         }
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return needle.isEmpty ? model.books : model.books.filter {
@@ -498,6 +498,27 @@ struct ReaderBookshelfView: View {
     }
 }
 
+private enum ReaderBookCoverCache {
+    static let shared: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.countLimit = 256
+        return cache
+    }()
+
+    static func cacheKey(sourceId: String, uri: String) -> NSString {
+        "\(sourceId)\u{0}\(uri)" as NSString
+    }
+
+    static func image(for book: ReaderBook) -> UIImage? {
+        guard let uri = book.coverUrl, !uri.isEmpty else { return nil }
+        return shared.object(forKey: cacheKey(sourceId: book.sourceId, uri: uri))
+    }
+
+    static func store(_ image: UIImage, for book: ReaderBook, uri: String) {
+        shared.setObject(image, forKey: cacheKey(sourceId: book.sourceId, uri: uri))
+    }
+}
+
 /// Frozen NoCoverCover geometry, rather than an invented title-on-cover design.
 struct ReaderBookCover: View {
     let book: ReaderBook
@@ -507,14 +528,15 @@ struct ReaderBookCover: View {
     @State private var loading = false
     @Environment(\.colorScheme) private var scheme
     var body: some View {
+        let cached = ReaderBookCoverCache.image(for: book)
         GeometryReader { geometry in
             let width = geometry.size.width
             let height = geometry.size.height
             let palette = ReaderPalette(scheme)
             ZStack(alignment: .topLeading) {
                 palette.app("TOK_META_BG")
-                if let image {
-                    Image(uiImage: image).resizable().scaledToFill().frame(width: width, height: height).clipped()
+                if let displayed = image ?? cached {
+                    Image(uiImage: displayed).resizable().scaledToFill().frame(width: width, height: height).clipped()
                 } else {
                 Group {
                 Capsule().fill(palette.app("app.NoCoverCover.build.backgroundColor.2E41484C"))
@@ -531,6 +553,10 @@ struct ReaderBookCover: View {
                 }
             }.clipShape(RoundedRectangle(cornerRadius: ReaderMetrics.coverRadius))
         }.accessibilityHidden(true).task(id: book.id + "|" + (book.coverUrl ?? "")) {
+            if let hit = ReaderBookCoverCache.image(for: book) {
+                image = hit; failed = false; loading = false
+                return
+            }
             image = nil; failed = false; loading = false
             guard let uri = book.coverUrl, !uri.isEmpty else { return }
             loading = true
@@ -545,6 +571,7 @@ struct ReaderBookCover: View {
                     value = try await Task.detached(priority: .utility) { try ReaderCoverImage.thumbnail(data) }.value
                 }
                 guard !Task.isCancelled else { return }
+                ReaderBookCoverCache.store(value, for: book, uri: uri)
                 image = value; loading = false
             } catch {
                 guard !Task.isCancelled else { return }

@@ -366,11 +366,16 @@ final class ReaderShelfProjectionTests: XCTestCase {
             XCTAssertEqual(changedSnapshotKey.query, descendingKey.query)
             XCTAssertNotEqual(changedSnapshotKey.librarySnapshot, descendingKey.librarySnapshot)
             XCTAssertNil(presentation.books(for: changedSnapshotKey))
+            XCTAssertEqual(presentation.displayBooks(for: changedSnapshotKey)?.map(\.bookId), [second.bookId, first.bookId],
+                           "UI display retains previous projection across snapshot changes while the query is unchanged")
             await presentation.reload(model: model, keyword: keyword)
             XCTAssertEqual(presentation.books(for: changedSnapshotKey)?.map(\.bookId), [first.bookId])
+            XCTAssertEqual(presentation.displayBooks(for: changedSnapshotKey)?.map(\.bookId), [first.bookId])
             presentation.group = group.groupName
             let namedKey = presentation.key(model: model, keyword: keyword)
             XCTAssertNil(presentation.books(for: namedKey))
+            XCTAssertNil(presentation.displayBooks(for: namedKey),
+                         "Changing query predicates clears retained display rows until the new query resolves")
             await presentation.reload(model: model, keyword: keyword)
             XCTAssertEqual(presentation.books(for: namedKey)?.map(\.bookId), [second.bookId])
 
