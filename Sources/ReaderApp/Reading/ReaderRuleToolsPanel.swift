@@ -498,7 +498,9 @@ struct ReaderRuleToolsPanel: View {
                 if book.sourceId == "local" {
                     Button("按已保存规则重新处理本书") { reprocess() }.frame(minHeight: 44).disabled(model.actions.hasPending)
                 }
-                if state.loading { ReaderPageState(title: "正在读取规则", loading: true) }
+                if state.loading, state.replaceRules.isEmpty, state.txtRules.isEmpty, state.dictionaryRules.isEmpty {
+                    ReaderPageState(title: "正在读取规则", loading: true)
+                }
                 if let failure = state.failure {
                     ReaderPageState(title: "规则工具尚未完成", detail: failure, actionTitle: "重新读取") { Task { await load() } }
                 }
