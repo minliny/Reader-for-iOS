@@ -1303,6 +1303,107 @@ final class ReaderSwitchCandidateAdmissionTests: XCTestCase {
         XCTAssertTrue(service.writeCalls.isEmpty)
     }
 
+    func testFastInitialSourceLoadSuppressesIndicatorFlashWhilePreservingLoadingState() async throws {
+        let service = DiscoveryControlledService()
+        let state = ReaderOnlineWorkspaceModel()
+        defer { state.retireCachedDiscovery(); service.releaseAll() }
+        state.service = service
+        state.sourceLoadingIndicatorDelayNanoseconds = 500_000_000
+        let identity = UUID()
+        state.activateDiscoveryPresentation(identity)
+
+        let entered = expectation(description: "Fast source load entered")
+        service.onSourcesEntered = { _ in entered.fulfill() }
+        let loadTask = Task { await state.loadSources() }
+        defer { loadTask.cancel() }
+        await fulfillment(of: [entered], timeout: 2)
+
+        XCTAssertTrue(state.sourceLoading)
+        XCTAssertFalse(state.sourceLoadingIndicatorVisible)
+        XCTAssertFalse(state.hasLoadedSources)
+
+        try service.completeSources(0, with: .success(DiscoveryControlledService.sources(1)))
+        await loadTask.value
+
+        XCTAssertFalse(state.sourceLoading)
+        XCTAssertFalse(state.sourceLoadingIndicatorVisible)
+        XCTAssertTrue(state.hasLoadedSources)
+        XCTAssertEqual(state.sources.count, 1)
+    }
+
+    func testSlowInitialSourceLoadRevealsIndicatorAfterDelayAndRetiresOnCompletion() async throws {
+        let service = DiscoveryControlledService()
+        let state = ReaderOnlineWorkspaceModel()
+        defer { state.retireCachedDiscovery(); service.releaseAll() }
+        state.service = service
+        state.sourceLoadingIndicatorDelayNanoseconds = 20_000_000
+        let identity = UUID()
+        state.activateDiscoveryPresentation(identity)
+
+        let entered = expectation(description: "Slow source load entered")
+        service.onSourcesEntered = { _ in entered.fulfill() }
+        let loadTask = Task { await state.loadSources() }
+        defer { loadTask.cancel() }
+        await fulfillment(of: [entered], timeout: 2)
+
+        XCTAssertFalse(state.sourceLoadingIndicatorVisible)
+        let revealed = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in state.sourceLoadingIndicatorVisible },
+            object: nil
+        )
+        await fulfillment(of: [revealed], timeout: 2)
+        XCTAssertTrue(state.sourceLoading)
+
+        try service.completeSources(0, with: .success(DiscoveryControlledService.sources(1)))
+        await loadTask.value
+
+        XCTAssertFalse(state.sourceLoading)
+        XCTAssertFalse(state.sourceLoadingIndicatorVisible)
+        XCTAssertTrue(state.hasLoadedSources)
+    }
+
+    func testExplicitRetryShowsIndicatorImmediatelyWhenEmptyAndStaysSilentWithRetainedSources() async throws {
+        let service = DiscoveryControlledService()
+        let state = ReaderOnlineWorkspaceModel()
+        defer { state.retireCachedDiscovery(); service.releaseAll() }
+        state.service = service
+        state.sourceLoadingIndicatorDelayNanoseconds = 20_000_000
+        let identity = UUID()
+        state.activateDiscoveryPresentation(identity)
+
+        let firstEntered = expectation(description: "Immediate retry load entered")
+        let secondEntered = expectation(description: "Retained-list reload entered")
+        service.onSourcesEntered = { index in
+            if index == 0 { firstEntered.fulfill() }
+            else if index == 1 { secondEntered.fulfill() }
+        }
+
+        let emptyRetryTask = Task { await state.loadSources(showLoadingImmediately: true) }
+        defer { emptyRetryTask.cancel() }
+        await fulfillment(of: [firstEntered], timeout: 2)
+        XCTAssertTrue(state.sourceLoading)
+        XCTAssertTrue(state.sourceLoadingIndicatorVisible)
+
+        try service.completeSources(0, with: .success(DiscoveryControlledService.sources(1)))
+        await emptyRetryTask.value
+        XCTAssertFalse(state.sourceLoadingIndicatorVisible)
+
+        // When sources are already retained, even showLoadingImmediately keeps the indicator suppressed.
+        let retainedReloadTask = Task { await state.loadSources(showLoadingImmediately: true) }
+        defer { retainedReloadTask.cancel() }
+        await fulfillment(of: [secondEntered], timeout: 2)
+        XCTAssertTrue(state.sourceLoading)
+        XCTAssertFalse(state.sourceLoadingIndicatorVisible)
+        try? await Task.sleep(nanoseconds: 40_000_000)
+        XCTAssertFalse(state.sourceLoadingIndicatorVisible)
+
+        try service.completeSources(1, with: .success(DiscoveryControlledService.sources(2)))
+        await retainedReloadTask.value
+        XCTAssertFalse(state.sourceLoading)
+        XCTAssertFalse(state.sourceLoadingIndicatorVisible)
+        XCTAssertEqual(state.sources.count, 2)
+    }
+
     private func waitForAdmission(_ owner: ReaderSwitchCandidateAdmission,
                                   matching condition: @escaping (ReaderSwitchCandidateAdmission.Snapshot?) -> Bool) async {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition(owner.currentSnapshot) }, object: nil)

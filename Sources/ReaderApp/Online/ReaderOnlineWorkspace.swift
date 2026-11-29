@@ -24,6 +24,8 @@ import WebKit
     @Published var currentResultIDs = Set<String>()
     @Published private(set) var searchSourceCount = 0
     @Published var sourceLoading = false
+    @Published private(set) var sourceLoadingIndicatorVisible = false
+    @Published private(set) var hasLoadedSources = false
     @Published private(set) var sourceReadRevision = 0
     @Published var sourceReadFailure: String?
     @Published private(set) var sourceReadFailureID: UUID?
@@ -36,12 +38,14 @@ import WebKit
     let actions = ReaderLibraryActionOwner()
     var service: (any ReaderOnlineServing)?
     var searchTraceSink: ReaderSearchTraceSink? // Disabled unless an observation owner installs a sink.
+    var sourceLoadingIndicatorDelayNanoseconds: UInt64 = 180_000_000
     private var searchTask: Task<Void, Never>?
     private var searchTrace: ReaderSearchTraceRecording?
     private var searchID = UUID()
     private var detailID = UUID()
     private var detailTask: Task<Void, Never>?
     private var sourcesID = UUID()
+    private var sourceLoadingIndicatorTask: Task<Void, Never>?
     // The complete search workspace and cached switch sheets opt into the same
     // read lifetime. Source-management and accepted mutation owners stay intact.
     private var discoveryManaged = false
@@ -57,7 +61,7 @@ import WebKit
     }
     private var successfulSearchSources: [String: SuccessfulSearchSource] = [:]
     private var announcedSourceFailure: UUID?
-    deinit { searchTask?.cancel(); detailTask?.cancel(); discoverySourcesTask?.cancel() }
+    deinit { searchTask?.cancel(); detailTask?.cancel(); discoverySourcesTask?.cancel(); sourceLoadingIndicatorTask?.cancel() }
 
     func activateDiscoveryPresentation(_ identity: UUID) {
         guard !Task.isCancelled, discoveryPresentationID != identity else { return }
@@ -86,6 +90,8 @@ import WebKit
 
     private func retireDiscoveryReads() {
         sourcesID = UUID(); discoverySourcesTask?.cancel(); discoverySourcesTask = nil
+        sourceLoadingIndicatorTask?.cancel(); sourceLoadingIndicatorTask = nil
+        sourceLoadingIndicatorVisible = false
         sourceLoading = false
         if searching { stopped = true }
         searchTrace?.emit(.generationStopped, outcome: .presentationRetired); searchTrace = nil
@@ -98,17 +104,47 @@ import WebKit
         !discoveryManaged || (identity != nil && discoveryPresentationID == identity)
     }
 
-    func refreshDiscoverySources(presentationID identity: UUID) async {
+    private func beginSourceLoadingIndicator(generation: UUID, immediate: Bool) {
+        sourceLoadingIndicatorTask?.cancel()
+        sourceLoadingIndicatorTask = nil
+        guard sources.isEmpty else {
+            sourceLoadingIndicatorVisible = false
+            return
+        }
+        if immediate || sourceLoadingIndicatorDelayNanoseconds == 0 {
+            sourceLoadingIndicatorVisible = true
+            return
+        }
+        sourceLoadingIndicatorVisible = false
+        let delay = sourceLoadingIndicatorDelayNanoseconds
+        sourceLoadingIndicatorTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: delay)
+            guard let self, !Task.isCancelled, self.sourcesID == generation,
+                  self.sourceLoading, self.sources.isEmpty else { return }
+            self.sourceLoadingIndicatorVisible = true
+        }
+    }
+
+    private func endSourceLoadingIndicator(generation: UUID) {
+        guard sourcesID == generation else { return }
+        sourceLoadingIndicatorTask?.cancel()
+        sourceLoadingIndicatorTask = nil
+        sourceLoadingIndicatorVisible = false
+    }
+
+    func refreshDiscoverySources(presentationID identity: UUID, showLoadingImmediately: Bool = false) async {
         guard !Task.isCancelled, isCurrentDiscoveryPresentation(identity), let service else { return }
         discoverySourcesTask?.cancel()
         let generation = UUID(); sourcesID = generation
         sourceLoading = true
+        beginSourceLoadingIndicator(generation: generation, immediate: showLoadingImmediately)
         let read = Task {
             try Task.checkCancellation()
             return try await service.onlineSources()
         }
         discoverySourcesTask = read
         defer {
+            endSourceLoadingIndicator(generation: generation)
             if sourcesID == generation { sourceLoading = false; discoverySourcesTask = nil }
         }
         do {
@@ -117,7 +153,7 @@ import WebKit
             }, onCancel: { read.cancel() })
             guard !Task.isCancelled, sourcesID == generation,
                   isCurrentDiscoveryPresentation(identity) else { return }
-            sources = result; sourceReadFailure = nil; sourceReadFailureID = nil
+            sources = result; hasLoadedSources = true; sourceReadFailure = nil; sourceReadFailureID = nil
             sourceReadRevision += 1
             if !searched { search() }
         } catch {
@@ -126,18 +162,20 @@ import WebKit
             sourceReadFailure = error.localizedDescription; sourceReadFailureID = UUID()
         }
     }
-    func loadSources() async {
+    func loadSources(showLoadingImmediately: Bool = false) async {
         let presentationID = discoveryPresentationID
         guard !Task.isCancelled, searchPresentationIsCurrent(presentationID), let service else { return }
         discoverySourcesTask?.cancel()
         let generation = UUID(); sourcesID = generation
         sourceLoading = true
+        beginSourceLoadingIndicator(generation: generation, immediate: showLoadingImmediately)
         let read = Task {
             try Task.checkCancellation()
             return try await service.onlineSources()
         }
         discoverySourcesTask = read
         defer {
+            endSourceLoadingIndicator(generation: generation)
             if sourcesID == generation { sourceLoading = false; discoverySourcesTask = nil }
         }
         do {
@@ -146,7 +184,7 @@ import WebKit
             }, onCancel: { read.cancel() })
             guard !Task.isCancelled, sourcesID == generation,
                   searchPresentationIsCurrent(presentationID) else { return }
-            sources = result; sourceReadFailure = nil; sourceReadFailureID = nil
+            sources = result; hasLoadedSources = true; sourceReadFailure = nil; sourceReadFailureID = nil
             sourceReadRevision += 1
         } catch {
             guard !Task.isCancelled, sourcesID == generation,
@@ -435,9 +473,17 @@ struct ReaderOnlineWorkspace: View {
                 } else { Button("搜索") { submitSearch(origin: "button") }.accessibilityIdentifier("online-search-submit") }
             }.padding(.horizontal, 20)
             if state.sources.filter(\.enabled).isEmpty {
-                ReaderPageState(title: state.sourceLoading ? "正在加载书源" : state.sourceReadFailure == nil ? "还没有启用的书源" : "书源加载失败", detail: state.sourceReadFailure ?? "导入书源后即可搜索。", loading: state.sourceLoading, actionTitle: state.sourceReadFailure == nil ? "管理书源" : "重试") {
-                    if state.sourceReadFailure != nil { Task { await state.loadSources() } }
-                    else { managing = true }
+                if state.sources.isEmpty && (state.sourceLoading || (!state.hasLoadedSources && state.sourceReadFailure == nil)) {
+                    if state.sourceLoadingIndicatorVisible {
+                        ReaderPageState(title: "正在加载书源", detail: "导入书源后即可搜索。", loading: true)
+                    } else {
+                        Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                } else {
+                    ReaderPageState(title: state.sourceReadFailure == nil ? "还没有启用的书源" : "书源加载失败", detail: state.sourceReadFailure ?? "导入书源后即可搜索。", loading: false, actionTitle: state.sourceReadFailure == nil ? "管理书源" : "重试") {
+                        if state.sourceReadFailure != nil { Task { await state.loadSources(showLoadingImmediately: true) } }
+                        else { managing = true }
+                    }
                 }
             } else {
                 HStack {
@@ -624,7 +670,15 @@ private struct ReaderSourceManagement: View {
                 if let error = state.error { ReaderPageState(title: "书源操作未完成", detail: error) }
                 ForEach(importResults) { item in Text(item.name + " · " + item.message).font(ReaderTypography.font(.caption)) }
                 if state.sources.isEmpty {
-                    ReaderPageState(title: state.sourceLoading ? "正在加载书源" : state.sourceReadFailure == nil ? "暂无书源" : "书源加载失败", detail: state.sourceReadFailure ?? "", loading: state.sourceLoading, actionTitle: state.sourceReadFailure == nil ? nil : "重试") { Task { await state.loadSources() } }
+                    if state.sourceLoading || (!state.hasLoadedSources && state.sourceReadFailure == nil) {
+                        if state.sourceLoadingIndicatorVisible {
+                            ReaderPageState(title: "正在加载书源", detail: "", loading: true)
+                        } else {
+                            EmptyView()
+                        }
+                    } else {
+                        ReaderPageState(title: state.sourceReadFailure == nil ? "暂无书源" : "书源加载失败", detail: state.sourceReadFailure ?? "", loading: false, actionTitle: state.sourceReadFailure == nil ? nil : "重试") { Task { await state.loadSources(showLoadingImmediately: true) } }
+                    }
                 }
                 ForEach(state.sources.filter { filter.isEmpty || $0.name.localizedCaseInsensitiveContains(filter) || $0.group.localizedCaseInsensitiveContains(filter) }) { source in
                     VStack(alignment: .leading, spacing: 10) {
