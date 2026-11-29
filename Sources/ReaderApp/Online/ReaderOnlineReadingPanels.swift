@@ -563,12 +563,16 @@ struct ReaderOnlineSwitchPanel: View {
             .accessibilityIdentifier("online-switch-owner:\(model.actions.busy ? "busy" : model.actions.hasPending ? "pending" : "settled")")
     }
     @ViewBuilder private var emptyCandidates: some View {
-        if state.sourceLoading {
-            ReaderPageState(title: "正在加载书源", loading: true)
+        if state.sources.isEmpty && (state.sourceLoading || (!state.hasLoadedSources && state.sourceReadFailure == nil)) {
+            if state.sourceLoadingIndicatorVisible {
+                ReaderPageState(title: "正在加载书源", loading: true)
+            } else {
+                Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         } else if state.sources.allSatisfy({ !$0.enabled }) {
             ReaderPageState(title: state.sourceReadFailure == nil ? "还没有启用的书源" : "书源加载失败", detail: state.sourceReadFailure ?? "可在书源管理中启用书源，已有正文和阅读位置保留。", actionTitle: state.sourceReadFailure == nil ? nil : "重试") {
                 let presentationID = discoveryPresentationID
-                Task { await state.refreshDiscoverySources(presentationID: presentationID) }
+                Task { await state.refreshDiscoverySources(presentationID: presentationID, showLoadingImmediately: true) }
             }
         } else if state.stopped {
             ReaderPageState(title: "查找已停止", detail: "已有正文和阅读位置保留，可重新搜索。", actionTitle: "重试未完成来源", action: state.retryIncompleteSources)
