@@ -53,8 +53,7 @@ struct ReaderPaperPalette {
 private enum ReaderThemeRegistry {
     static let registry: [String: Any] = {
         let bundle = Bundle.main
-        let url = bundle.url(forResource: "theme-registry", withExtension: "json", subdirectory: "Reference")
-            ?? bundle.url(forResource: "theme-registry", withExtension: "json")
+        let url = bundle.url(forResource: "theme-registry", withExtension: "json")
         guard let url, let bytes = try? Data(contentsOf: url),
               let value = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any] else {
             preconditionFailure("The frozen Reader theme registry is missing from the application resources.")

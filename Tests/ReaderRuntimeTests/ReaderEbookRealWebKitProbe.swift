@@ -448,7 +448,8 @@ enum ReaderEbookRealWebKitProbe {
         // A fallback or a same-name different file must fail the byte check.
         let delivered = try ReaderEbookFontAsset.prepare(postScriptName: font.fontName)
         XCTAssertEqual(sha(delivered.0), expectedDigest)
-        let manifestURL = try XCTUnwrap(Bundle.main.url(forResource: "manifest", withExtension: "json", subdirectory: "Reference")
+        let testBundle = Bundle(for: type(of: test))
+        let manifestURL = try XCTUnwrap(testBundle.url(forResource: "manifest", withExtension: "json")
             ?? Bundle.main.url(forResource: "manifest", withExtension: "json"))
         let manifest = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: manifestURL)) as? [String: Any])
         let inputs = try XCTUnwrap(manifest["inputs"] as? [[String: Any]])
