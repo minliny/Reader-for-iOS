@@ -31,17 +31,8 @@ def main():
     ui_repo = "Reader-UI"
     manifest_bytes = object_bytes(ui_repo, "ui", "reader_ebook_runtime/manifest.json")
     manifest = json.loads(manifest_bytes)
-    # The wave-2 tags are the immutable source pins. Their cross-repository
-    # metadata was cut before the final tag movement, so keep the declared
-    # values in the receipt and make the pinned bytes authoritative.
-    manifest_harmony_drift = {
-        "declared": manifest["harmonyCommit"],
-        "pinned": pin["harmony"],
-    } if manifest["harmonyCommit"] != pin["harmony"] else None
-    # The immutable wave-2 UI tag contains a few generated files whose
-    # manifest digests were not refreshed before the tag was cut. Keep the
-    # pinned bytes authoritative, and retain the declared/actual pair in the
-    # receipt so the discrepancy remains visible and reviewable.
+    # Keep pinned UI bytes authoritative; retain any internal manifest digest
+    # discrepancy on historical tags in the receipt when non-empty.
     manifest_drift = {}
     for group in ("designInputs", "generatedDesign", "productionResources", "testResources", "toolInputs"):
         for path, declared in manifest.get(group, {}).items():
@@ -117,20 +108,24 @@ def main():
         if sha(object_bytes(ui_repo, "ui", path)) != expected and path not in manifest_drift:
             raise SystemExit(f"authority SHA-256 mismatch: {path}")
         authority[path] = sha(object_bytes(ui_repo, "ui", path))
-    harmony = object_bytes("Reader-for-HarmonyOS", "harmony", "scripts/core-dependency.json")
-    harmony_dependency = json.loads(harmony)
-    harmony_core_drift = {
-        "declared": harmony_dependency["coreCommit"],
-        "pinned": pin["core"],
-    } if harmony_dependency["coreCommit"] != pin["core"] else None
+    for path in sorted(manifest["generatedDesign"]):
+        if path.startswith("theme/generated/ios/") and path.endswith(".swift"):
+            swift_inputs = re.findall(
+                r"^// Input:\s+(\S+)\s+([a-f0-9]{64})$",
+                object_bytes(ui_repo, "ui", path).decode(),
+                re.MULTILINE,
+            )
+            if not swift_inputs:
+                raise SystemExit(f"Generated Swift UI file omits input header: {path}")
+            for source_path, expected_hash in swift_inputs:
+                actual_hash = sha(object_bytes(ui_repo, "ui", source_path))
+                if actual_hash != expected_hash:
+                    raise SystemExit(f"UI input header mismatch: {path} -> {source_path}")
+                authority[source_path] = actual_hash
     receipt = {
         "pins": pin,
-        "harmonyPairedCore": harmony_dependency["coreCommit"],
-        "harmonyDependencySHA256": sha(harmony),
         "uiManifestSHA256": sha(manifest_bytes),
-        "uiManifestSHA256Drift": manifest_drift,
-        "uiManifestHarmonyDrift": manifest_harmony_drift,
-        "harmonyDependencyCoreDrift": harmony_core_drift,
+        **({"uiManifestSHA256Drift": manifest_drift} if manifest_drift else {}),
         "authoritySHA256": authority,
         "files": {},
     }
