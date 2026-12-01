@@ -63,7 +63,7 @@ M2 页面回归使用独立的 `ReaderAppUITests` 目标，通过实际页面输
 ## M3 Host and coordinator lane
 
 The active Core and UI inputs are in `Scripts/pins.json`. The M1/M2 golden
-manifest retains its capture pins. The same 27 PNG and pixel digests are
+manifest retains its capture pins. The same 34 PNG and pixel digests are
 rechecked on the active application. The M3 fixtures live in the XCTest
 or loopback targets. Speech uses the existing reading owner; presenting or
 dismissing controls carries no playback operation.
@@ -107,7 +107,7 @@ simulator with `Scripts/test-simulator.sh build`. Run the sibling
 `m3write`, `m3cold` and `m3speech` modes with one prepared DerivedData
 directory. The cold phase proves a distinct PID against the original
 runtime checkpoint. Use `Scripts/test-goldens.sh verify` for the immutable
-M1/M2 pixels. Both scripts require the simulator identifier and an
+M1/M2/M3 pixels. Both scripts require the simulator identifier and an
 evidence directory. HttpTTS's Core validator requires HTTPS. For the WAV
 test, run a second fixture on 18766 with `--tls-cert` and `--tls-key`, and
 trust its ephemeral CA only in the dedicated simulator. The listener and
