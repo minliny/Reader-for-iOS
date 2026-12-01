@@ -117,6 +117,7 @@ struct ReadingSpeechOverlay: View {
                               playing: snapshot.state == .playing,
                               toggle: { perform(.toggle) }, expand: { interaction.panel = true }, onAction: perform)
                     .padding(.vertical, 6)
+                    .padding(.bottom, CGFloat(ReaderDesignMetrics.floatingBottomBarClearance))
                     .padding(.trailing, CGFloat(ReaderDesignMetrics.screenInset))
             }
         }

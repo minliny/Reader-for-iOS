@@ -58,7 +58,8 @@ struct SpeechCapsule: View {
                     .frame(width: CGFloat(ReaderDesignMetrics.ttsCapsuleControlDiameter) + 4,
                            height: CGFloat(ReaderDesignMetrics.ttsCapsuleControlDiameter) + 4)
                     .background(theme.accentFill, in: Circle())
-                    .frame(width: 44, height: 44)
+                    .frame(width: CGFloat(ReaderDesignMetrics.ttsCapsuleMinTargetHeight),
+                           height: CGFloat(ReaderDesignMetrics.ttsCapsuleMinTargetHeight))
                     .contentShape(Rectangle())
             }
             .accessibilityLabel(playing ? "暂停朗读" : "继续朗读")
@@ -114,6 +115,7 @@ struct SpeechPlaybackPanel: View {
             .frame(maxWidth: .infinity)
         }
         .background(theme.background)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("reader-tts-panel")
     }
 
@@ -121,8 +123,12 @@ struct SpeechPlaybackPanel: View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(alignment: .center, spacing: 10) {
                 ReaderIcon(ReaderIconRegistry.ttsHeadphones, squareSize: 22)
-                    .frame(width: 44, height: 44)
-                    .background(theme.accentTint, in: RoundedRectangle(cornerRadius: 13))
+                    .frame(width: CGFloat(ReaderDesignMetrics.ttsPlaybackMinActionTarget),
+                           height: CGFloat(ReaderDesignMetrics.ttsPlaybackMinActionTarget))
+                    .background(
+                        theme.accentTint,
+                        in: RoundedRectangle(cornerRadius: CGFloat(ReaderDesignMetrics.speechPlaybackArtworkRadius))
+                    )
                 VStack(alignment: .leading, spacing: 4) {
                     Text(state.title)
                         .readerTypography(ReaderDesignMetrics.ttsConfigManagerTitle, relativeTo: .headline)
@@ -211,8 +217,11 @@ struct SpeechPlaybackPanel: View {
                 .lineLimit(1)
         }
         .padding(.horizontal, 4)
-        .frame(maxWidth: .infinity, minHeight: 44)
-        .background(theme.surface, in: RoundedRectangle(cornerRadius: 12))
+        .frame(maxWidth: .infinity, minHeight: CGFloat(ReaderDesignMetrics.ttsPlaybackMinActionTarget))
+        .background(
+            theme.surface,
+            in: RoundedRectangle(cornerRadius: CGFloat(ReaderDesignMetrics.speechPlaybackPresetRadius))
+        )
         .foregroundStyle(theme.primaryText)
         .contentShape(Rectangle())
     }

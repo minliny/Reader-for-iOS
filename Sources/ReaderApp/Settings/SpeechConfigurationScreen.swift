@@ -23,9 +23,7 @@ struct SpeechConfigurationScreen: View {
     }
 
     var body: some View {
-        SpeechEngineCatalogView(selection: catalog?.selected.choice ?? .system(voiceID: nil),
-                                voices: catalog?.voices ?? [], engines: catalog?.engines ?? [],
-                                busy: busy, error: error, onAction: perform)
+        SpeechConfigurationPage(state: uiState, send: handle)
             .navigationTitle("朗读引擎")
             .navigationBarTitleDisplayMode(.inline)
             .task { await load() }
@@ -52,6 +50,49 @@ struct SpeechConfigurationScreen: View {
             return
         } catch {
             self.error = "暂时无法读取朗读引擎。"
+        }
+    }
+
+    private var uiState: SpeechConfigurationPageUiState {
+        SpeechConfigurationPageUiState(
+            selection: uiChoice(catalog?.selected.choice ?? .system(voiceID: nil)),
+            voices: (catalog?.voices ?? []).map {
+                SpeechVoiceUiState(id: $0.id, name: $0.name, language: $0.language)
+            },
+            engines: (catalog?.engines ?? []).map {
+                SpeechHTTPEngineUiState(id: $0.id, name: $0.name)
+            },
+            busy: busy,
+            error: error
+        )
+    }
+
+    private func handle(_ intent: SpeechConfigurationPageIntent) {
+        switch intent {
+        case .reload:
+            perform(.reload)
+        case .add:
+            perform(.add)
+        case .edit(let id):
+            if let engine = catalog?.engines.first(where: { $0.id == id }) {
+                perform(.edit(engine))
+            }
+        case .choose(let choice):
+            perform(.choose(coreChoice(choice)))
+        }
+    }
+
+    private func uiChoice(_ choice: SpeechEngineChoice) -> SpeechEngineChoiceUiState {
+        switch choice {
+        case .system(let voiceID): .system(voiceID: voiceID)
+        case .http(let id): .http(id: id)
+        }
+    }
+
+    private func coreChoice(_ choice: SpeechEngineChoiceUiState) -> SpeechEngineChoice {
+        switch choice {
+        case .system(let voiceID): .system(voiceID: voiceID)
+        case .http(let id): .http(id: id)
         }
     }
 
@@ -150,7 +191,7 @@ struct SpeechEngineCatalogView: View {
                 Divider().overlay(theme.divider)
                 Button("启用系统音色") { onAction(.choose(.system(voiceID: nil))) }
                     .readerTypography(ReaderDesignMetrics.ttsConfigChoiceSelectedLabel)
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .frame(maxWidth: .infinity, minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget))
                     .accessibilityIdentifier("reader-tts-system-enable")
                     .disabled(busy)
             }
@@ -172,7 +213,7 @@ struct SpeechEngineCatalogView: View {
             Button { onAction(.add) } label: {
                 Label("添加在线引擎", systemImage: "plus")
                     .readerTypography(ReaderDesignMetrics.ttsConfigSaveLabel)
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .frame(maxWidth: .infinity, minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget))
             }
             .accessibilityIdentifier("reader-tts-engine-add")
             .disabled(busy)
@@ -191,7 +232,9 @@ struct SpeechEngineCatalogView: View {
                         .readerTypography(ReaderDesignMetrics.ttsConfigVoiceMetadata)
                         .foregroundStyle(active ? theme.accent : theme.secondaryText)
                 }
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .frame(maxWidth: .infinity,
+                       minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget),
+                       alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -221,8 +264,14 @@ struct SpeechEngineCatalogView: View {
             }
             .foregroundStyle(theme.primaryText)
             VStack(spacing: 0, content: content)
-                .background(theme.surface, in: RoundedRectangle(cornerRadius: 16))
-                .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(theme.outline, lineWidth: 0.5) }
+                .background(
+                    theme.surface,
+                    in: RoundedRectangle(cornerRadius: CGFloat(ReaderDesignMetrics.speechConfigSectionRadius))
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: CGFloat(ReaderDesignMetrics.speechConfigSectionRadius))
+                        .strokeBorder(theme.outline, lineWidth: 0.5)
+                }
         }
     }
 }
