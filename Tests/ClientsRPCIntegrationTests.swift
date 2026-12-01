@@ -15,6 +15,20 @@ private struct ColdReadReceipt: Codable {
     let otherOffset: Int64
 }
 
+private struct ColdImportRecoveryReceipt: Codable {
+    struct Entry: Codable {
+        let transactionId: String
+        let bookId: String
+        let sha256: String
+        let stagedPath: String
+    }
+
+    let rootName: String
+    let writerPID: Int32
+    let dispatched: Entry
+    let persisted: Entry
+}
+
 private actor GateSystemHost: CoreHost {
     nonisolated let capabilities: [ReaderHostCapability] = [.timeNow]
     private let system = SystemSurfaceHost()
@@ -212,6 +226,274 @@ final class ClientsRPCIntegrationTests: XCTestCase {
         XCTAssertEqual(status.capacity?.current.pendingDeliveryCount, 0)
         await core.close()
         print("M1_RPC_HOST first=\(first.id.requestId) second=\(fast.id.requestId) completionOrder=second,first negative=INTERNAL/\(cases.unavailableDiagnostic) omittedSlotCalls=0 deliveryBacklog=0")
+    }
+
+    func test04PersistDispatchedColdRecoveryContinuesThroughShelfAndFinalize() async throws {
+        let root = try isolatedRoot()
+        let library = try await LibraryHost.open(directory: root.appendingPathComponent("library"))
+        let runtime = library.runtime
+        let input = try fixture("local-reading", "txt")
+        let files = FileAndAssetHost(
+            root: root.appendingPathComponent("assets"), sandboxRoots: [input.deletingLastPathComponent()]
+        )
+        let journal = ImportJournal(root: root.appendingPathComponent("assets"))
+        let staged = try await files.stageSelectedFile(input)
+        let bookId = "local:\(staged.sha256)"
+        let entry = ImportJournal.Entry(
+            transactionId: UUID().uuidString, bookId: bookId, staged: staged
+        )
+        try await journal.record(entry)
+
+        let result = await LocalImportCoordinator(runtime: runtime, files: files, journal: journal)
+            .verifyPending()
+        XCTAssertEqual(result, .init(resolved: 1, pending: 0))
+        let detail = try await runtime.request(
+            ReaderM1.bookshelfGet, .init(sourceId: "local", bookId: bookId)
+        ).value
+        XCTAssertEqual(detail.book?.bookId, bookId)
+        XCTAssertEqual(detail.original?.sha256, staged.sha256)
+        let toc = try await runtime.request(ReaderM1.localBookToc, .init(bookId: bookId)).value
+        XCTAssertFalse(toc.toc.isEmpty)
+        let retained = try await files.retained(sha256: staged.sha256)
+        XCTAssertEqual(try hash(retained.path), staged.sha256)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: staged.path.path))
+        let remaining = try await journal.pending()
+        XCTAssertTrue(remaining.isEmpty)
+        await runtime.close()
+        print("M1_IMPORT_RECOVERY persistDispatched=reparse/retryPersist/shelfAdd/finalize result=resolved")
+    }
+
+    func test05PersistedColdRecoveryContinuesShelfAndFinalize() async throws {
+        let root = try isolatedRoot()
+        let library = try await LibraryHost.open(directory: root.appendingPathComponent("library"))
+        let runtime = library.runtime
+        let input = try fixture("local-reading", "txt")
+        let files = FileAndAssetHost(
+            root: root.appendingPathComponent("assets"), sandboxRoots: [input.deletingLastPathComponent()]
+        )
+        let journal = ImportJournal(root: root.appendingPathComponent("assets"))
+        let staged = try await files.stageSelectedFile(input)
+        let bookId = "local:\(staged.sha256)"
+        let parsed = try await runtime.request(ReaderM1.importParse, .init(input: .init(
+            bookId: bookId, fileName: staged.name, filePath: staged.path.path
+        ))).value
+        let persisted = try await runtime.request(ReaderM1.importPersist, .init(
+            transactionId: UUID().uuidString, parsed: parsed
+        )).value
+        _ = try await files.retain(staged)
+        var entry = ImportJournal.Entry(
+            transactionId: persisted.rollbackToken.token.transactionId,
+            bookId: bookId, staged: staged
+        )
+        entry.rollbackToken = persisted.rollbackToken
+        entry.shelfAddParams = LocalImportCoordinator.shelfAddParams(for: persisted.persisted.data.book)
+        entry.phase = .persisted
+        try await journal.record(entry)
+
+        let result = await LocalImportCoordinator(runtime: runtime, files: files, journal: journal)
+            .verifyPending()
+        XCTAssertEqual(result, .init(resolved: 1, pending: 0))
+        let detail = try await runtime.request(
+            ReaderM1.bookshelfGet, .init(sourceId: "local", bookId: bookId)
+        ).value
+        XCTAssertEqual(detail.book?.bookId, bookId)
+        XCTAssertEqual(detail.original?.sha256, staged.sha256)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: staged.path.path))
+        let remaining = try await journal.pending()
+        XCTAssertTrue(remaining.isEmpty)
+        await runtime.close()
+        print("M1_IMPORT_RECOVERY persisted=shelfAdd/coreQuery/finalize result=resolved")
+    }
+
+    func test06AmbiguousPersistDispatchIsPreservedWithoutInventingAnAck() async throws {
+        let root = try isolatedRoot()
+        let library = try await LibraryHost.open(directory: root.appendingPathComponent("library"))
+        let runtime = library.runtime
+        let input = try fixture("local-reading", "txt")
+        let files = FileAndAssetHost(
+            root: root.appendingPathComponent("assets"), sandboxRoots: [input.deletingLastPathComponent()]
+        )
+        let journal = ImportJournal(root: root.appendingPathComponent("assets"))
+        let staged = try await files.stageSelectedFile(input)
+        let bookId = "local:\(staged.sha256)"
+        let parsed = try await runtime.request(ReaderM1.importParse, .init(input: .init(
+            bookId: bookId, fileName: staged.name, filePath: staged.path.path
+        ))).value
+        _ = try await runtime.request(ReaderM1.importPersist, .init(
+            transactionId: UUID().uuidString, parsed: parsed
+        )).value
+        _ = try await files.retain(staged)
+        let entry = ImportJournal.Entry(
+            transactionId: UUID().uuidString, bookId: bookId, staged: staged
+        )
+        try await journal.record(entry)
+
+        let result = await LocalImportCoordinator(runtime: runtime, files: files, journal: journal)
+            .verifyPending()
+        XCTAssertEqual(result, .init(resolved: 0, pending: 1))
+        let toc = try await runtime.request(ReaderM1.localBookToc, .init(bookId: bookId)).value
+        XCTAssertFalse(toc.toc.isEmpty)
+        let shelf = try await runtime.request(
+            ReaderM1.bookshelfGet, .init(sourceId: "local", bookId: bookId)
+        ).value
+        XCTAssertNil(shelf.book)
+        let remaining = try await journal.pending()
+        XCTAssertEqual(remaining.first?.phase, .persistDispatched)
+        await runtime.close()
+        print("M1_IMPORT_RECOVERY persistDispatched=materializedWithoutToken preserved=1 fabricatedAck=false")
+    }
+
+    func test07ImportRecoveryColdSeedLeavesRealInterruptedCoreStates() async throws {
+        let root = try isolatedRoot()
+        let library = try await LibraryHost.open(
+            directory: root.appendingPathComponent("Library", isDirectory: true)
+        )
+        assertLibrary47(library, fresh: true)
+        let runtime = library.runtime
+        let assets = root.appendingPathComponent("Assets", isDirectory: true)
+        let textInput = try fixture("local-reading", "txt")
+        let epubInput = try fixture("m1-window", "epub")
+        let files = FileAndAssetHost(
+            root: assets,
+            sandboxRoots: [
+                textInput.deletingLastPathComponent(),
+                epubInput.deletingLastPathComponent()
+            ]
+        )
+        let journal = ImportJournal(root: assets)
+
+        let dispatchedStage = try await files.stageSelectedFile(textInput)
+        let dispatchedBookId = "local:\(dispatchedStage.sha256)"
+        let dispatched = ImportJournal.Entry(
+            transactionId: UUID().uuidString, bookId: dispatchedBookId, staged: dispatchedStage
+        )
+        try await journal.record(dispatched)
+        do {
+            _ = try await runtime.request(
+                ReaderM1.localBookToc, .init(bookId: dispatchedBookId)
+            ).value
+            XCTFail("The persist-dispatched fixture unexpectedly materialized before dispatch")
+        } catch let rejection as CoreRequestFailure {
+            XCTAssertEqual(rejection.value.code, .invalidParams)
+        }
+
+        let persistedStage = try await files.stageSelectedFile(epubInput)
+        let persistedBookId = "local:\(persistedStage.sha256)"
+        let parsed = try await runtime.request(ReaderM1.importParse, .init(input: .init(
+            bookId: persistedBookId, fileName: persistedStage.name,
+            filePath: persistedStage.path.path
+        ))).value
+        let transactionId = UUID().uuidString
+        let persistedCore = try await runtime.request(ReaderM1.importPersist, .init(
+            transactionId: transactionId, parsed: parsed
+        )).value
+        _ = try await files.retain(persistedStage)
+        var persisted = ImportJournal.Entry(
+            transactionId: transactionId, bookId: persistedBookId, staged: persistedStage
+        )
+        persisted.rollbackToken = persistedCore.rollbackToken
+        persisted.shelfAddParams = LocalImportCoordinator.shelfAddParams(
+            for: persistedCore.persisted.data.book
+        )
+        persisted.phase = .persisted
+        try await journal.record(persisted)
+
+        let persistedToc = try await runtime.request(
+            ReaderM1.localBookToc, .init(bookId: persistedBookId)
+        ).value
+        XCTAssertFalse(persistedToc.toc.isEmpty)
+        for bookId in [dispatchedBookId, persistedBookId] {
+            let shelf = try await runtime.request(
+                ReaderM1.bookshelfGet, .init(sourceId: "local", bookId: bookId)
+            ).value
+            XCTAssertNil(shelf.book)
+        }
+
+        let writerPID = ProcessInfo.processInfo.processIdentifier
+        let receipt = ColdImportRecoveryReceipt(
+            rootName: root.lastPathComponent,
+            writerPID: writerPID,
+            dispatched: .init(
+                transactionId: dispatched.transactionId, bookId: dispatched.bookId,
+                sha256: dispatched.sha256, stagedPath: dispatched.stagedPath
+            ),
+            persisted: .init(
+                transactionId: persisted.transactionId, bookId: persisted.bookId,
+                sha256: persisted.sha256, stagedPath: persisted.stagedPath
+            )
+        )
+        try JSONEncoder().encode(receipt).write(
+            to: testSupportDirectory.appendingPathComponent("import-recovery-cold.json"),
+            options: .atomic
+        )
+        await runtime.close()
+        print("M1_IMPORT_RECOVERY_WRITE pid=\(writerPID) dispatched=unmaterialized persisted=materialized shelf=empty")
+    }
+
+    func test08ImportRecoveryColdProductContinuationFinalizesBothStates() async throws {
+        let receipt = try JSONDecoder().decode(
+            ColdImportRecoveryReceipt.self,
+            from: Data(contentsOf: testSupportDirectory.appendingPathComponent("import-recovery-cold.json"))
+        )
+        let readerPID = ProcessInfo.processInfo.processIdentifier
+        XCTAssertNotEqual(receipt.writerPID, readerPID)
+        let root = try testSupportDirectory.appending(
+            path: receipt.rootName, directoryHint: .isDirectory
+        )
+        let model = ShelfModel()
+        await model.start(root: root)
+        let library = try XCTUnwrap(model.library)
+        assertLibrary47(library, fresh: false)
+        let runtime = library.runtime
+        let journal = ImportJournal(root: root.appendingPathComponent("Assets", isDirectory: true))
+        let pendingAtOpen = try await journal.pending()
+        XCTAssertEqual(pendingAtOpen.count, 2)
+
+        do {
+            _ = try await runtime.request(
+                ReaderM1.localBookToc, .init(bookId: receipt.dispatched.bookId)
+            ).value
+            XCTFail("Cold startup materialized the persist-dispatched fixture without recovery")
+        } catch let rejection as CoreRequestFailure {
+            XCTAssertEqual(rejection.value.code, .invalidParams)
+        }
+        let persistedBefore = try await runtime.request(
+            ReaderM1.localBookToc, .init(bookId: receipt.persisted.bookId)
+        ).value
+        XCTAssertFalse(persistedBefore.toc.isEmpty)
+        let files = try XCTUnwrap(model.files)
+        for entry in [receipt.dispatched, receipt.persisted] {
+            let stagedAtCold = try await files.journalStage(path: entry.stagedPath)
+            let staged = try XCTUnwrap(stagedAtCold)
+            XCTAssertEqual(try hash(staged), entry.sha256)
+        }
+
+        let recovery = try XCTUnwrap(model.recovery)
+        let action = try XCTUnwrap(recovery.action)
+        await model.recover(expected: recovery.generation, action: action.generation)
+        XCTAssertNil(model.recovery)
+        XCTAssertEqual(model.books?.count, 2)
+
+        for entry in [receipt.dispatched, receipt.persisted] {
+            let detail = try await runtime.request(
+                ReaderM1.bookshelfGet, .init(sourceId: "local", bookId: entry.bookId)
+            ).value
+            XCTAssertEqual(detail.book?.bookId, entry.bookId)
+            XCTAssertEqual(detail.original?.sha256, entry.sha256)
+            let toc = try await runtime.request(
+                ReaderM1.localBookToc, .init(bookId: entry.bookId)
+            ).value
+            XCTAssertFalse(toc.toc.isEmpty)
+            let retained = try await files.retained(sha256: entry.sha256)
+            XCTAssertEqual(try hash(retained.path), entry.sha256)
+            let stagedAfter = try await files.journalStage(path: entry.stagedPath)
+            XCTAssertNil(stagedAfter)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: entry.stagedPath))
+        }
+        let remaining = try await journal.pending()
+        XCTAssertTrue(remaining.isEmpty)
+        await runtime.close()
+        print("M1_IMPORT_RECOVERY_COLD writerPID=\(receipt.writerPID) readerPID=\(readerPID) dispatched=persistRetry/shelf/finalize persisted=shelf/finalize pending=0")
     }
 
 }

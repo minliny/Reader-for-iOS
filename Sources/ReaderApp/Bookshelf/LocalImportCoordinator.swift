@@ -55,7 +55,9 @@ struct LocalImportCoordinator: Sendable {
             ReaderM1.importPersist,
             ImportLocalBookPersistParams(transactionId: entry.transactionId, parsed: parsed)
         ).value
+        let book = persisted.persisted.data.book
         entry.rollbackToken = persisted.rollbackToken
+        entry.shelfAddParams = Self.shelfAddParams(for: book)
         entry.phase = .persisted
         try await journal.record(entry)
 
@@ -67,16 +69,13 @@ struct LocalImportCoordinator: Sendable {
             throw error
         }
 
-        let book = persisted.persisted.data.book
         entry.phase = .shelfDispatched
         try await journal.record(entry)
         let shelf: BookshelfAddData
         do {
-            shelf = try await runtime.request(ReaderM1.bookshelfAdd, BookshelfAddParams(
-                sourceId: "local", bookId: book.bookId, title: book.title, author: book.author,
-                coverUrl: book.coverUrl, intro: book.intro, kind: book.kind, lastChapter: book.lastChapter,
-                requireReadable: true
-            )).value
+            shelf = try await runtime.request(
+                ReaderM1.bookshelfAdd, Self.shelfAddParams(for: book)
+            ).value
         } catch let rejection as CoreRequestFailure where rejection.value.code == .invalidParams {
             await compensate(entry, staged: staged)
             throw rejection
@@ -99,6 +98,14 @@ struct LocalImportCoordinator: Sendable {
             // original token and do not compensate a confirmed shelf write.
             return Receipt(bookId: bookId, source: retained, shelf: shelf, cleanupDeferred: true)
         }
+    }
+
+    static func shelfAddParams(for book: LocalBookImportBook) -> BookshelfAddParams {
+        BookshelfAddParams(
+            sourceId: "local", bookId: book.bookId, title: book.title, author: book.author,
+            coverUrl: book.coverUrl, intro: book.intro, kind: book.kind, lastChapter: book.lastChapter,
+            requireReadable: true
+        )
     }
 
     private func compensate(_ entry: ImportJournal.Entry, staged: StagedSource) async {

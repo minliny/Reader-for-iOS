@@ -3,7 +3,7 @@ import ReaderCoreBridge
 
 public actor ImportJournal {
     public struct Entry: Codable, Sendable {
-        public enum Phase: String, Codable, Sendable {
+        public enum Phase: String, Codable, Sendable, Equatable {
             case persistDispatched, persisted, shelfDispatched, shelfCommitted, completed, rolledBack
         }
 
@@ -11,15 +11,20 @@ public actor ImportJournal {
         public let bookId: String
         public let sha256: String
         public let stagedPath: String
+        public let fileName: String?
         public var phase: Phase
         public var rollbackToken: ImportLocalBookRollbackToken?
+        public var shelfAddParams: BookshelfAddParams?
 
         public init(transactionId: String, bookId: String, staged: StagedSource) {
             self.transactionId = transactionId
             self.bookId = bookId
             self.sha256 = staged.sha256
             self.stagedPath = staged.path.path
+            self.fileName = staged.name
             self.phase = .persistDispatched
+            self.rollbackToken = nil
+            self.shelfAddParams = nil
         }
     }
 

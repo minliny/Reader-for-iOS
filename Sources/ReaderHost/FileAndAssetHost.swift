@@ -10,6 +10,12 @@ public struct StagedSource: Sendable {
     public let path: URL
     public let name: String
     public let sha256: String
+
+    public init(path: URL, name: String, sha256: String) {
+        self.path = path
+        self.name = name
+        self.sha256 = sha256
+    }
 }
 
 public struct RetainedSource: Sendable {
@@ -97,7 +103,17 @@ public actor FileAndAssetHost {
         try FileManager.default.removeItem(at: staged.path)
     }
 
+    public func journalStage(path: String) throws -> URL? {
+        let candidate = try journalStageCandidate(path: path)
+        return FileManager.default.fileExists(atPath: candidate.path) ? candidate : nil
+    }
+
     public func discardJournalStage(path: String) throws {
+        guard let candidate = try journalStage(path: path) else { return }
+        try FileManager.default.removeItem(at: candidate)
+    }
+
+    private func journalStageCandidate(path: String) throws -> URL {
         let directory = try folder("staging").resolvingSymlinksInPath().standardizedFileURL
         let original = URL(fileURLWithPath: path).standardizedFileURL
         let name = original.lastPathComponent
@@ -105,10 +121,7 @@ public actor FileAndAssetHost {
               UUID(uuidString: name) != nil else { throw FileAndAssetFailure.unauthorized }
         // iOS can move its private application container between launches.
         // Only the journal's generated staging UUID is usable in the live root.
-        let candidate = directory.appending(path: name)
-        if FileManager.default.fileExists(atPath: candidate.path) {
-            try FileManager.default.removeItem(at: candidate)
-        }
+        return directory.appending(path: name)
     }
 
     public func pendingBookmark() throws -> BookmarkOperationExpected? {
