@@ -12,7 +12,7 @@ final class DesignContractTests: XCTestCase {
         XCTAssertEqual(Set(ReaderPaper.all.map(\.id)).count, 8)
         let lightPaper = ReaderPaper(id: "day")
         XCTAssertFalse(lightPaper.isDark)
-        XCTAssertEqual(lightPaper.webBackground, "#F7F3EA")
+        XCTAssertEqual(lightPaper.webBackground, "#ECE5D8")
         XCTAssertEqual(lightPaper.statusForegroundARGB, 0xFF2B241D)
 
         let frameworkURL = try XCTUnwrap(Bundle.main.privateFrameworksURL).appendingPathComponent("ReaderDesign.framework")
