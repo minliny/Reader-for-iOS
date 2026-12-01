@@ -1,6 +1,6 @@
 # Reader iOS 重建
 
-M1 本地阅读包含书架、文件导入、详情与目录、统一阅读器、书签和设置。纯文本在 CoreText 表面分页或分块滚动，Core 准入的 EPUB/MOBI 在共用 WKWebView 表面排版。iOS 部署目标为 17.0。模拟器开发使用 `io.reader.minliny.rebuild.m1`。
+M1 本地阅读包含书架、文件导入、详情与目录、统一阅读器、书签和设置。纯文本在 CoreText 表面分页或分块滚动，Core 准入的 EPUB/MOBI 在共用 WKWebView 表面排版。iOS 部署目标为 17.0。模拟器开发使用 `io.reader.minliny`。
 
 | 目录 | 职责 |
 | --- | --- |

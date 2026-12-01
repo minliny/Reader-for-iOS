@@ -36,7 +36,7 @@ import sys
 with open(sys.argv[1], "rb") as source:
     run = plistlib.load(source)
 host = run["ReaderAppTests"]
-assert host["TestHostBundleIdentifier"] == "io.reader.minliny.rebuild.m1"
+assert host["TestHostBundleIdentifier"] == "io.reader.minliny"
 environment = host.setdefault("EnvironmentVariables", {})
 environment[sys.argv[3]] = "1"
 environment["READER_GOLDEN_RECORD_RUN"] = sys.argv[4]
@@ -52,7 +52,7 @@ xcodebuild -xctestrun "$run" -destination "platform=iOS Simulator,id=$device" -p
   "$selector" test-without-building
 
 if [[ -n "$record_flag" ]]; then
-  container="$(xcrun simctl get_app_container "$device" io.reader.minliny.rebuild.m1 data)"
+  container="$(xcrun simctl get_app_container "$device" io.reader.minliny data)"
   source="$container/Documents/Reader${milestone}Goldens/$record_run"
   mkdir "$evidence/recorded"
   cp "$source"/manifest.json "$source"/*.png "$evidence/recorded/"

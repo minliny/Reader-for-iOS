@@ -10,7 +10,7 @@ project = Path(__file__).resolve().parent.parent
 app = Path(sys.argv[1]).resolve()
 test_bundle = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else None
 info = plistlib.loads((app / "Info.plist").read_bytes())
-assert info["CFBundleIdentifier"] == "io.reader.minliny.rebuild.m1"
+assert info["CFBundleIdentifier"] == "io.reader.minliny"
 assert info["MinimumOSVersion"] == "17.0"
 assert info["CFBundleSupportedPlatforms"] == ["iPhoneSimulator"]
 files = json.loads((project / "Scripts/input-receipt.json").read_text())["files"]
