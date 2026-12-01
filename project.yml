@@ -16,7 +16,9 @@ targets:
   ReaderCoreBridge:
     type: framework
     platform: iOS
-    sources: [Sources/ReaderCoreBridge]
+    sources:
+      - path: Sources/ReaderCoreBridge
+        excludes: [Generated/ReaderCoreClient.swift]
     dependencies:
       - framework: .build/ReaderCore.xcframework
         embed: false
