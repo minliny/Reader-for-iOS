@@ -263,7 +263,14 @@ struct SourceImportScreen: View {
                 case .url:
                     guard let url, let network = coordinator.network else { throw SourceManagementCoordinator.Failure.loginHostUnavailable }
                     let result = try await network.fetch(.init(timeoutMs: 30_000, url: url.absoluteString))
-                    data = Data(result.body.utf8)
+                    if let body = result.body {
+                        data = Data(body.utf8)
+                    } else if let encoded = result.bodyBase64,
+                              let decoded = Data(base64Encoded: encoded) {
+                        data = decoded
+                    } else {
+                        throw SourceDocumentFile.Failure.invalidContent
+                    }
                 }
                 guard data.count <= 8 * 1_024 * 1_024 else { throw SourceDocumentFile.Failure.exceedsLimit }
                 let values = try await coordinator.previewUngroupedImport(data)

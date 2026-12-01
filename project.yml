@@ -19,12 +19,15 @@ targets:
     sources:
       - path: Sources/ReaderCoreBridge
         excludes: [Generated/ReaderCoreClient.swift]
+      - path: Sources/ReaderCoreBridge/Generated/ReaderCoreClient.swift
     dependencies:
       - framework: .build/ReaderCore.xcframework
         embed: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.reader.minliny.rebuild.m1.bridge
+        # Core's generated client carries upstream Sendable/deprecation warnings.
+        SWIFT_TREAT_WARNINGS_AS_ERRORS: NO
   ReaderHost:
     type: framework
     platform: iOS

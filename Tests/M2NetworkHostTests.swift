@@ -23,7 +23,7 @@ final class M2NetworkHostTests: XCTestCase {
             )))
             XCTAssertTrue(set.value.stored)
             let echo = try await runtime.request(ReaderM2.runtimeHostSmokeHttpExecute, .init(params: .init(
-                url: base + "/host/echo", method: "POST", body: "中文", charset: "GBK",
+                url: base + "/host/echo", method: "POST", body: .string("中文"), charset: "GBK",
                 usePlatformCookieJar: true, session: .init(id: "http-fixture")
             )))
             XCTAssertEqual(echo.value.status, 200)
@@ -127,7 +127,7 @@ final class M2NetworkHostTests: XCTestCase {
             let echoed = try await runtime.request(ReaderM2.runtimeHostSmokeHttpExecute, .init(params: .init(
                 url: base + "/host/cookie", usePlatformCookieJar: true, session: .init(id: "login-a")
             )))
-            XCTAssertTrue(echoed.value.body.contains("loginProof=web"))
+            XCTAssertTrue(echoed.value.body?.contains("loginProof=web") == true)
             let background = try await runtime.request(ReaderM2.runtimeHostSmokeWebViewEvaluateJavaScript,
                 .init(params: .init(document: .url(.init(url: siteURL.absoluteString)),
                                     javaScript: "document.cookie", timeoutMillis: 10_000)))

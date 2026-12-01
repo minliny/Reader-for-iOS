@@ -22,7 +22,8 @@ enum SpeechAudioRequest {
             .first { $0.lowercased().hasPrefix("charset=") }
             .map { String($0.dropFirst("charset=".count)).trimmingCharacters(in: CharacterSet(charactersIn: "\"")) }
         let params = M2HostHttpRequest(url: model.url, method: model.method, headers: headers,
-                                       body: model.body, charset: charset, followRedirects: model.playback?.credentialRef == nil)
+                                       body: model.body.map(ReaderM1JSONValue.string), charset: charset,
+                                       followRedirects: model.playback?.credentialRef == nil)
         let request = try URLSessionNetwork.request(params)
         let result = try await URLSessionNetwork.execute(request, params: params, jar: nil)
         guard (200...299).contains(result.response.statusCode) else {

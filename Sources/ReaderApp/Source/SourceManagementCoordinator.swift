@@ -281,13 +281,16 @@ final class SourceManagementCoordinator {
         guard let network else { throw Failure.loginHostUnavailable }
         let head = try await runtime.request(ReaderM2.rulesMutationQuery, .init()).value.head
         let response = try await network.fetch(.init(timeoutMs: 30_000, url: sub.url))
+        guard let remoteJson = response.body, !remoteJson.isEmpty else {
+            throw Failure.invalidSubscription
+        }
         let expectation = M2RuleSubUpdatePreviewExpected(
             subscription: .init(id: sub.id, name: sub.name, url: sub.url, type: sub.type,
                                 customOrder: sub.customOrder, autoUpdate: sub.autoUpdate, update: sub.update),
             rulesHead: head.map { .init(operationId: $0.operationId, sequence: $0.sequence,
                                        payloadFingerprint: $0.payloadFingerprint) }
         )
-        return try await previewSubscription(.init(subscriptionId: sub.id, remoteJson: response.body,
+        return try await previewSubscription(.init(subscriptionId: sub.id, remoteJson: remoteJson,
                                                   expected: expectation))
     }
 

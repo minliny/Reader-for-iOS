@@ -21,14 +21,13 @@ enum URLSessionNetwork {
         for (header, value) in params.headers ?? [:] {
             request.setValue(try hostHeaderValue(value), forHTTPHeaderField: header)
         }
-        if let body = params.body, !body.isEmpty || !["GET", "HEAD"].contains(request.httpMethod ?? "") {
-            let charset = params.charset ?? "UTF-8"
-            do {
-                request.httpBody = try CoreFileABI.encodeText(body, charset: charset, maximumBytes: httpBodyLimit)
-            } catch {
-                throw NetworkHostFailure(code: .invalidResponse, phase: .request, message: "Core refused request body encoding for \(charset)")
-            }
-            if request.value(forHTTPHeaderField: "Content-Type") == nil {
+        let charset = params.charset ?? "UTF-8"
+        if let encoded = try HTTPRequestBody.encode(params.body, charset: charset, limit: httpBodyLimit),
+           !(encoded.data.isEmpty && ["GET", "HEAD"].contains(request.httpMethod ?? "")) {
+            request.httpBody = encoded.data
+            if let contentType = encoded.contentType {
+                request.setValue(contentType, forHTTPHeaderField: "Content-Type")
+            } else if request.value(forHTTPHeaderField: "Content-Type") == nil {
                 request.setValue("text/plain; charset=\(charset)", forHTTPHeaderField: "Content-Type")
             }
         }
