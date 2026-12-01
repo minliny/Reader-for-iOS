@@ -18,6 +18,11 @@ final class ReadingRenderState {
         return (try? await text?.selection())?.startScalar != nil
     }
 
+    func selectedText() async -> String? {
+        if let ebook { return (try? await ebook.selection())?.text }
+        return (try? await text?.selection())?.text
+    }
+
     func retire() async {
         let retiredEbook = ebook
         let retiredText = text

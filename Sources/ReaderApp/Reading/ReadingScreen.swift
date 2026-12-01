@@ -17,6 +17,7 @@ struct ReadingScreen: View {
     @State private var controls = ReadingControls.hidden
     @State private var speech = ReadingSpeechInteraction()
     @State var sheet: Sheet?
+    @State private var shareItem: ReaderShareSheetItem?
     @State var onlineRecovery = OnlineReaderRecovery()
     @State var failedChapter: FailedOnlineChapter?
     @AppStorage("reader.paper") private var paper = ReaderPaper.all[0].id
@@ -125,6 +126,7 @@ struct ReadingScreen: View {
                     .accessibilityLabel("阅读控制岛")
                     .accessibilityIdentifier("reader-controls")
             }
+            ToolbarItem(placement: .topBarTrailing) { shareMenu }
         }
         .sheet(item: $sheet) { sheet in
             switch sheet {
@@ -154,6 +156,9 @@ struct ReadingScreen: View {
                     choose($0.chapterIndex, bookmark: $0)
                 }, onDelete: { bookmark in Task { await model.deleteBookmark(bookmark) } })
             }
+        }
+        .sheet(item: $shareItem) { item in
+            ReaderSystemShareSheet(file: item.file)
         }
         .task {
             if let onlineContext {
@@ -268,6 +273,44 @@ struct ReadingScreen: View {
         Task {
             await sampleSurface()
             await model.addBookmark()
+        }
+    }
+
+    private var shareMenu: some View {
+        Menu {
+            Button("分享选中文字") { Task { await shareSelection() } }
+            Button("分享书讯") { Task { await share(.bookNews) } }
+            if original != nil {
+                Button("分享原书") { Task { await share(.original) } }
+            }
+        } label: {
+            Image(systemName: "square.and.arrow.up")
+        }
+        .accessibilityLabel("分享")
+        .accessibilityIdentifier("reader-share")
+    }
+
+    private func shareSelection() async {
+        guard let text = await renderer.selectedText(),
+              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            model.toast.show(message: "请先长按选择文字", key: "share-selection",
+                             feedbackEnabled: model.frontmost, sceneActive: model.sceneActive)
+            return
+        }
+        await share(.selection(text))
+    }
+
+    private func share(_ payload: ReaderSharePayload) async {
+        let current = model.onlineBook ?? OnlineBookReference(shelfBook: book)
+        let result = await ReaderShareCoordinator(
+            book: current, original: original, files: files
+        ).prepare(payload)
+        switch result {
+        case .file(let file):
+            shareItem = ReaderShareSheetItem(file: file)
+        case .clipboard:
+            model.toast.show(message: "分享副本创建失败，内容已复制到剪贴板", key: "share-clipboard",
+                             feedbackEnabled: model.frontmost, sceneActive: model.sceneActive)
         }
     }
 

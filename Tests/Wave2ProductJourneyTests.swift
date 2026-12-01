@@ -181,6 +181,140 @@ final class Wave2ProductJourneyTests: XCTestCase {
         await runtime.close()
     }
 
+    func test03ProductMetadataThreeStateAndVersionConflict() async throws {
+        let root = try isolatedRoot()
+        let library = try await LibraryHost.open(directory: root.appendingPathComponent("library"))
+        let runtime = library.runtime
+        let input = try fixture("local-reading", "txt")
+        let files = FileAndAssetHost(
+            root: root.appendingPathComponent("assets"),
+            sandboxRoots: [input.deletingLastPathComponent()]
+        )
+        let journal = ImportJournal(root: root.appendingPathComponent("assets"))
+        let receipt = try await LocalImportCoordinator(runtime: runtime, files: files, journal: journal)
+            .importSelectedFile(input)
+        let seeded = try await runtime.request(ReaderM1.bookshelfBookUpdate, .init(
+            sourceId: "local", bookId: receipt.bookId,
+            intro: .value("初始简介"), lastChapter: .value("初始最新")
+        )).value.book
+
+        var draft = BookMetadataEditDraft(book: seeded)
+        draft.author.text = "编辑作者"
+        draft.intro.clear()
+        draft.lastChapter.text = "新最新"
+        let params = try draft.params()
+        let encoded = try JSONSerialization.jsonObject(
+            with: JSONEncoder().encode(params)
+        ) as! [String: Any]
+        XCTAssertNil(encoded["title"])
+        XCTAssertNil(encoded["coverUrl"])
+        XCTAssertNil(encoded["kind"])
+        XCTAssertTrue(encoded["intro"] is NSNull)
+        XCTAssertEqual(encoded["author"] as? String, "编辑作者")
+        XCTAssertEqual(encoded["lastChapter"] as? String, "新最新")
+
+        let updated = try await BookMetadataUpdater.save(draft, runtime: runtime)
+        XCTAssertEqual(updated.author, "编辑作者")
+        XCTAssertNil(updated.intro)
+        XCTAssertEqual(updated.kind, seeded.kind)
+        XCTAssertEqual(updated.lastChapter, "新最新")
+
+        var stale = BookMetadataEditDraft(book: seeded)
+        stale.lastChapter.text = "过期修改"
+        _ = try await runtime.request(ReaderM1.bookshelfBookUpdate, .init(
+            sourceId: "local", bookId: receipt.bookId, kind: .value("并发类型")
+        )).value
+        do {
+            _ = try await BookMetadataUpdater.save(stale, runtime: runtime)
+            XCTFail("A stale editor overwrote newer Core metadata")
+        } catch let failure as BookMetadataEditFailure {
+            XCTAssertEqual(failure, .versionConflict)
+        }
+        let after = try await runtime.request(
+            ReaderM1.bookshelfGet, .init(sourceId: "local", bookId: receipt.bookId)
+        ).value.book
+        XCTAssertEqual(after?.kind, "并发类型")
+        XCTAssertEqual(after?.lastChapter, "新最新")
+        await runtime.close()
+        print("M1_METADATA keep=absent clear=null set=value conflict=rejected core=readback")
+    }
+
+    func test04ProductShareUsesReadOnlyCacheCopyAndClipboardFallback() async throws {
+        let root = try isolatedRoot()
+        let library = try await LibraryHost.open(directory: root.appendingPathComponent("library"))
+        let runtime = library.runtime
+        let input = try fixture("m1-window", "epub")
+        let assets = root.appendingPathComponent("assets")
+        let files = FileAndAssetHost(root: assets, sandboxRoots: [input.deletingLastPathComponent()])
+        let journal = ImportJournal(root: assets)
+        let receipt = try await LocalImportCoordinator(runtime: runtime, files: files, journal: journal)
+            .importSelectedFile(input)
+        let detail = try await runtime.request(
+            ReaderM1.bookshelfGet, .init(sourceId: "local", bookId: receipt.bookId)
+        ).value
+        let book = try XCTUnwrap(detail.book)
+        let original = try XCTUnwrap(detail.original)
+        let retained = try await files.retained(sha256: original.sha256)
+        var clipboard: [String] = []
+        let coordinator = ReaderShareCoordinator(
+            book: book, original: original, files: files
+        ) { clipboard.append($0) }
+
+        guard case .file(let originalCopy) = await coordinator.prepare(.original) else {
+            return XCTFail("The real imported original did not produce a share copy")
+        }
+        XCTAssertNotEqual(originalCopy.standardizedFileURL, retained.path.standardizedFileURL)
+        XCTAssertTrue(originalCopy.path.contains("/share-cache/"))
+        XCTAssertEqual(originalCopy.deletingLastPathComponent().lastPathComponent, "share-cache")
+        XCTAssertEqual(originalCopy.pathExtension, original.sourceFormat.lowercased())
+        XCTAssertFalse(originalCopy.path.contains(retained.path.path))
+        XCTAssertFalse(originalCopy.path.contains(input.path))
+        XCTAssertFalse(originalCopy.path.contains("reader-core.sqlite3"))
+        XCTAssertFalse(originalCopy.path.contains(library.dataDirectory.path))
+        XCTAssertEqual(try hash(originalCopy), original.sha256)
+        let attributes = try FileManager.default.attributesOfItem(atPath: originalCopy.path)
+        let permissions = try XCTUnwrap(attributes[.posixPermissions] as? NSNumber).intValue
+        XCTAssertEqual(permissions & 0o222, 0)
+        let database = library.dataDirectory.appendingPathComponent("reader-core.sqlite3")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: database.path))
+        do {
+            _ = try await files.shares.makeOriginalCopy(from: database, sourceFormat: "epub")
+            XCTFail("A Core database was admitted as an original share source")
+        } catch let failure as ReaderShareFailure {
+            XCTAssertEqual(failure, .invalidSource)
+        }
+
+        let reading = ReaderShareCoordinator(
+            book: OnlineBookReference(shelfBook: book), original: original, files: files
+        ) { clipboard.append($0) }
+        guard case .file(let selectionCopy) = await reading.prepare(.selection("选区原文")) else {
+            return XCTFail("Selection did not produce a text share copy")
+        }
+        XCTAssertTrue(selectionCopy.path.contains("/share-cache/"))
+        XCTAssertEqual(selectionCopy.pathExtension, "txt")
+        XCTAssertEqual(try String(contentsOf: selectionCopy, encoding: .utf8), "选区原文")
+        guard case .file(let newsCopy) = await reading.prepare(.bookNews) else {
+            return XCTFail("Book news did not produce a text share copy")
+        }
+        let news = try String(contentsOf: newsCopy, encoding: .utf8)
+        XCTAssertTrue(news.contains(book.title))
+        XCTAssertFalse(news.contains(retained.path.path))
+        XCTAssertFalse(news.contains("reader-core.sqlite3"))
+
+        try FileManager.default.removeItem(at: retained.path)
+        guard case .clipboard(let fallback) = await reading.prepare(.original) else {
+            return XCTFail("Original share failure did not fall back to clipboard")
+        }
+        XCTAssertTrue(fallback.contains(book.title))
+        XCTAssertFalse(fallback.contains(root.path))
+        XCTAssertFalse(fallback.contains(retained.path.path))
+        XCTAssertFalse(fallback.contains(input.path))
+        XCTAssertFalse(fallback.contains("reader-core.sqlite3"))
+        XCTAssertEqual(clipboard.last, fallback)
+        await runtime.close()
+        print("M1_SHARE selection=file bookNews=file original=cacheCopy clipboardFallback=degraded pathExposed=false")
+    }
+
     private func mount<V: View>(_ view: V) throws -> UIWindow {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)

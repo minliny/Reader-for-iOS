@@ -41,11 +41,13 @@ public struct RetainedSource: Sendable {
 public actor FileAndAssetHost {
     private let root: URL
     private let sandboxRoots: [URL]
+    public nonisolated let shares: ReaderShareService
     private static let maximumFileLength: Int64 = 256 * 1024 * 1024
 
     public init(root: URL, sandboxRoots: [URL]) {
         self.root = root
         self.sandboxRoots = sandboxRoots.map { $0.resolvingSymlinksInPath().standardizedFileURL }
+        self.shares = ReaderShareService(root: root)
     }
 
     public func stageSelectedFile(_ file: URL) throws -> StagedSource {
