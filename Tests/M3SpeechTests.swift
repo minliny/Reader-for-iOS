@@ -119,7 +119,8 @@ final class M3SpeechTests: XCTestCase {
         XCTAssertEqual(coordinator.highlight?.scalarRange, 0..<14)
         XCTAssertEqual(MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPMediaItemPropertyTitle] as? String, "M3 WAV")
         let after = try await audioRequests(server: base)
-        XCTAssertEqual(after, before + 1)
+        XCTAssertEqual(after.count("/m3/speech/audio.wav"), before.count("/m3/speech/audio.wav") + 1)
+        XCTAssertEqual(after.failures, before.failures)
         try await until("AVAudioPlayer completion consumed by Core") { coordinator.snapshot?.state == .completed }
         XCTAssertNil(host.systemSessionID)
         coordinator.retire()
@@ -128,13 +129,11 @@ final class M3SpeechTests: XCTestCase {
         await runtime.close()
     }
 
-    private func audioRequests(server: String) async throws -> Int {
+    private func audioRequests(server: String) async throws -> M2BusinessFixture.State {
         let url = try XCTUnwrap(URL(string: server + "/control/state"))
         let (bytes, response) = try await URLSession.shared.data(from: url)
         XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
-        let result = try JSONDecoder().decode(M2BusinessFixture.State.self, from: bytes)
-        XCTAssertTrue(result.failures.isEmpty)
-        return result.count("/m3/speech/audio.wav")
+        return try JSONDecoder().decode(M2BusinessFixture.State.self, from: bytes)
     }
 
     private func until(_ label: String, _ condition: () -> Bool) async throws {

@@ -54,7 +54,7 @@ final class M3ProductUITests: XCTestCase {
         wait("m2-detail-page")
         app.terminate()
         app.launch()
-        waitText(title).tap()
+        openShelfBook(title)
         tap("m2-detail-read")
         waitText("第二话 · 夜渡")
         wait("m3-manga-page-art")
@@ -73,8 +73,7 @@ final class M3ProductUITests: XCTestCase {
         wait("m2-detail-page")
         app.terminate()
         app.launch()
-        let onShelf = waitText(title)
-        onShelf.tap()
+        openShelfBook(title)
         tap("m2-detail-read")
         assertValue(element("m3-manga-page"), contains: "2/3")
         assertValue(wait("m3-manga-page-art"), contains: failedID)
@@ -237,10 +236,25 @@ final class M3ProductUITests: XCTestCase {
         return text
     }
 
+    private func openShelfBook(_ title: String) {
+        let book = app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
+            "shelf-book-", title
+        )).firstMatch
+        XCTAssertTrue(book.waitForExistence(timeout: 20), "Missing shelf book \(title)")
+        book.tap()
+        wait("m2-detail-page")
+    }
+
     private func back() {
         let button = app.navigationBars.firstMatch.buttons.firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 15), "Missing navigation back action")
-        button.tap()
+        if button.waitForExistence(timeout: 2) {
+            button.tap()
+            return
+        }
+        let readerBack = app.buttons["reader-back"].firstMatch
+        XCTAssertTrue(readerBack.waitForExistence(timeout: 15), "Missing navigation back action")
+        readerBack.tap()
     }
 
     private func attach(_ name: String) {
