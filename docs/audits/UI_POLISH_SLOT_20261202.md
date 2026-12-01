@@ -58,4 +58,3 @@ The active source-Page decoupling moved the two `ReaderDesignMetrics.sourceFormF
 - Golden screenshot comparison: `NOT_RUN`.
 - Device or interactive visual review: `NOT_RUN`.
 - User acceptance: `NOT_RUN`.
-
