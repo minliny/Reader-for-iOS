@@ -11,7 +11,10 @@ final class M2AppSession {
 
     init(library: LibraryHost, root: URL) {
         search = SearchCoordinator(runtime: library.runtime)
-        sources = SourceManagementCoordinator(runtime: library.runtime, network: library.network)
+        sources = SourceManagementCoordinator(
+            runtime: library.runtime, network: library.network,
+            grouping: library.supportsDedicatedSourceGroups ? .catalogMutation : .derivedBookSource
+        )
         mangaDownloads = MangaDownloadCoordinator(runtime: library.runtime, network: library.network)
         downloads = DownloadCoordinator(
             runtime: library.runtime,

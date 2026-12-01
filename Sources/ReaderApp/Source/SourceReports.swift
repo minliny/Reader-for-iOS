@@ -94,71 +94,40 @@ final class SourceCheckBatch {
     }
 }
 
-struct SourceReportContent: View {
-    let rows: [SourceReportRow]
-    @Binding var filter: SourceReportFilter
-    let onSelect: (SourceReportRow) -> Void
-    @Environment(\.readerTheme) private var theme
-
-    var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: CGFloat(ReaderDesignMetrics.spaceSmall)) {
-                Picker("检测状态", selection: $filter) {
-                    ForEach(SourceReportFilter.allCases) { scope in Text(scope.label).tag(scope) }
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("source.report.filter")
-
-                let visible = rows.filter { filter == .all || $0.filter == filter }
-                if visible.isEmpty {
-                    PageState(state: .empty("该筛选暂无报告"))
-                        .frame(minHeight: 220)
-                }
-                ForEach(visible) { row in
-                    Button { onSelect(row) } label: {
-                        VStack(alignment: .leading, spacing: CGFloat(ReaderDesignMetrics.spaceExtraSmall)) {
-                            HStack {
-                                Text(row.name).readerTypography(ReaderDesignMetrics.sourceRowTitle)
-                                Spacer()
-                                SourceStatusBadge(label: row.stale ? "已过期" : row.filter.label, tone: row.filter.tone)
-                                ReaderIcon(ReaderIconRegistry.drillIn).foregroundStyle(theme.secondaryText)
-                            }
-                            if let report = row.report {
-                                SourceReportLevels(steps: report.steps)
-                            } else if let error = row.error {
-                                Text(error).readerTypography(ReaderDesignMetrics.rowDetail)
-                                    .foregroundStyle(theme.danger)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .foregroundStyle(theme.primaryText)
-                        .padding(CGFloat(ReaderDesignMetrics.cardPadding))
-                        .background(theme.surface, in: RoundedRectangle(cornerRadius: CGFloat(ReaderDesignMetrics.cardRadius)))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("source.report.row.\(row.id)")
-                }
+extension SourceReportRow {
+    var pageState: SourceReportRowPageUiState {
+        let statuses = Dictionary(
+            uniqueKeysWithValues: (report?.steps ?? []).map { ($0.level, $0) }
+        )
+        return SourceReportRowPageUiState(
+            sourceId: sourceId,
+            name: name,
+            filter: filter.page,
+            stale: stale,
+            error: error,
+            steps: M2SourceCheckReportStepsItemLevel.allCases.map { level in
+                let status = statuses[level]?.status ?? .notRequested
+                return SourceReportStepPageUiState(
+                    level: level.rawValue,
+                    label: level.label,
+                    statusLabel: status.label,
+                    tone: status.pageTone,
+                    executed: statuses[level]?.executed ?? false,
+                    durationMillis: statuses[level]?.durationMs,
+                    reason: statuses[level]?.reason.map(\.userFacingSourceDiagnostic)
+                )
             }
-            .padding(CGFloat(ReaderDesignMetrics.screenInset))
-            .frame(maxWidth: 650)
-            .frame(maxWidth: .infinity)
-        }
-        .background(theme.background)
+        )
     }
 }
 
-struct SourceReportLevels: View {
-    let steps: [M2SourceCheckReportStepsItem]
-
-    var body: some View {
-        HStack(spacing: CGFloat(ReaderDesignMetrics.sourceStatusChipGap)) {
-            ForEach(M2SourceCheckReportStepsItemLevel.allCases, id: \.self) { level in
-                let status = steps.first { $0.level == level }?.status ?? .notRequested
-                SourceStatusBadge(label: level.rawValue, tone: status.tone)
-                    .frame(minWidth: CGFloat(ReaderDesignMetrics.sourceCheckStageBadgeWidth),
-                           minHeight: CGFloat(ReaderDesignMetrics.sourceCheckStageBadgeHeight))
-                    .accessibilityLabel("\(level.rawValue) \(status.label)")
-            }
+extension SourceReportFilter {
+    var page: SourceReportPageFilter {
+        switch self {
+        case .all: .all
+        case .passed: .passed
+        case .failed: .failed
+        case .notExecuted: .notExecuted
         }
     }
 }
@@ -166,7 +135,6 @@ struct SourceReportLevels: View {
 struct SourceReportsScreen: View {
     let storedSources: [M2SourceListEntry]
     let batch: SourceCheckBatch
-    @State private var filter: SourceReportFilter = .all
     @State private var selected: SourceReportRow?
     @Environment(\.dismiss) private var dismiss
 
@@ -178,32 +146,35 @@ struct SourceReportsScreen: View {
     }
 
     var body: some View {
-        SourceReportContent(rows: rows, filter: $filter, onSelect: { selected = $0 })
-            .safeAreaInset(edge: .bottom) {
-                if batch.running {
-                    ReaderTaskProgress(title: "正在检测书源", completed: batch.completed, failed: batch.failed,
-                                       total: batch.rows.count)
-                        .padding(CGFloat(ReaderDesignMetrics.screenInset))
-                }
-            }
-            .navigationTitle("批量检测报告")
-            .navigationBarTitleDisplayMode(.inline)
-            .readerNavigationBar()
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("关闭") { dismiss() }.accessibilityIdentifier("source.reports.close")
-                }
-            }
+        SourceReportsPage(state: pageState, send: handle)
             .sheet(item: $selected) { row in
                 NavigationStack { SourceDiagnosticScreen(row: row, batch: batch) }
             }
+    }
+
+    private var pageState: SourceReportsPageUiState {
+        SourceReportsPageUiState(
+            rows: rows.map(\.pageState),
+            running: batch.running,
+            completed: batch.completed,
+            failed: batch.failed,
+            total: batch.rows.count
+        )
+    }
+
+    private func handle(_ intent: SourceReportsPageIntent) {
+        switch intent {
+        case .close:
+            dismiss()
+        case .select(let id):
+            selected = rows.first { $0.id == id }
+        }
     }
 }
 
 struct SourceDiagnosticScreen: View {
     let row: SourceReportRow
     var batch: SourceCheckBatch?
-    @Environment(\.readerTheme) private var theme
     @Environment(\.dismiss) private var dismiss
 
     private var current: SourceReportRow {
@@ -211,106 +182,52 @@ struct SourceDiagnosticScreen: View {
     }
 
     var body: some View {
-        Group {
-            if let report = current.report {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: CGFloat(ReaderDesignMetrics.spaceSmall)) {
-                        Text(current.name).readerTypography(ReaderDesignMetrics.pageTitle)
-                        if current.stale {
-                            Text("规则已变更，重新检测可获得当前结果。")
-                                .readerTypography(ReaderDesignMetrics.rowDetail)
-                                .foregroundStyle(theme.secondaryText)
-                        }
-                        ForEach(report.steps, id: \.level) { step in
-                            diagnostic(step)
-                        }
-                    }
-                    .padding(CGFloat(ReaderDesignMetrics.screenInset))
-                }
-            } else if batch?.running == true && current.error == nil,
-                      batch?.rows.contains(where: { $0.id == row.id }) == true {
-                PageState(state: .loading)
-            } else {
-                PageState(state: .empty(current.error ?? "该书源暂无检测报告"))
-            }
+        SourceDiagnosticPage(state: pageState) { intent in
+            if intent == .close { dismiss() }
         }
-        .background(theme.background)
-        .navigationTitle("层级诊断")
-        .navigationBarTitleDisplayMode(.inline)
-        .readerNavigationBar()
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("关闭") { dismiss() }.accessibilityIdentifier("source.report.detail.close")
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("source.report.detail")
     }
 
-    private func diagnostic(_ step: M2SourceCheckReportStepsItem) -> some View {
-        VStack(alignment: .leading, spacing: CGFloat(ReaderDesignMetrics.rowBlockSpacing)) {
-            HStack {
-                Text("\(step.level.rawValue) · \(step.level.label)")
-                    .readerTypography(ReaderDesignMetrics.rowLabel)
-                Spacer()
-                SourceStatusBadge(label: step.status.label, tone: step.status.tone)
-            }
-            if step.executed {
-                Text("耗时 \(step.durationMs) ms")
-                    .readerTypography(ReaderDesignMetrics.rowDetail)
-                    .foregroundStyle(theme.secondaryText)
-            }
-            if let reason = step.reason {
-                Text(reason.userFacingSourceDiagnostic)
-                    .readerTypography(ReaderDesignMetrics.rowDetail)
-                    .foregroundStyle(theme.secondaryText)
-            }
-        }
-        .padding(CGFloat(ReaderDesignMetrics.cardPadding))
-        .background(theme.surface, in: RoundedRectangle(cornerRadius: CGFloat(ReaderDesignMetrics.cardRadius)))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("source.report.stage.\(step.level.rawValue)")
+    private var pageState: SourceDiagnosticPageUiState {
+        let isLoading = batch?.running == true && current.error == nil
+            && batch?.rows.contains(where: { $0.id == row.id }) == true
+        return SourceDiagnosticPageUiState(
+            name: current.name,
+            stale: current.stale,
+            error: current.error,
+            loading: isLoading,
+            steps: current.pageState.steps
+        )
     }
 }
 
 struct SourceCheckOptions: View {
     let count: Int
     let onConfirm: ([M2SourceCheckRunParamsLevelsItem], String?) -> Void
-    @State private var selection = Set(M2SourceCheckRunParamsLevelsItem.allCases)
-    @State private var keyword = ""
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        Form {
-            Section("检测范围") {
-                Text("已选 \(count) 个书源")
-                ForEach(M2SourceCheckRunParamsLevelsItem.allCases, id: \.self) { level in
-                    Toggle("\(level.rawValue) \(M2SourceCheckReportStepsItemLevel(rawValue: level.rawValue)?.label ?? "")",
-                           isOn: Binding(get: { selection.contains(level) }, set: { enabled in
-                        if enabled { selection.insert(level) } else { selection.remove(level) }
-                    }))
+        SourceCheckOptionsPage(
+            state: SourceCheckOptionsPageUiState(
+                count: count,
+                levels: M2SourceCheckRunParamsLevelsItem.allCases.map {
+                    SourceCheckLevelPageUiState(
+                        id: $0.rawValue,
+                        title: "\($0.rawValue) \(M2SourceCheckReportStepsItemLevel(rawValue: $0.rawValue)?.label ?? "")"
+                    )
                 }
-            }
-            Section("搜索关键词") {
-                TextField("留空使用书源默认关键词", text: $keyword)
-                    .accessibilityIdentifier("source.check.keyword")
-            }
-        }
-        .navigationTitle("分层检测")
-        .navigationBarTitleDisplayMode(.inline)
-        .readerNavigationBar()
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("取消") { dismiss() }
-            }
-            ToolbarItem(placement: .confirmationAction) {
-                Button("开始检测") {
-                    let input = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
-                    onConfirm(M2SourceCheckRunParamsLevelsItem.allCases.filter(selection.contains), input.isEmpty ? nil : input)
-                    dismiss()
-                }
-                .disabled(selection.isEmpty)
-                .accessibilityIdentifier("source.check.confirm")
+            )
+        ) { intent in
+            switch intent {
+            case .cancel:
+                dismiss()
+            case .confirm(let levels, let keyword):
+                onConfirm(
+                    M2SourceCheckRunParamsLevelsItem.allCases.filter {
+                        levels.contains($0.rawValue)
+                    },
+                    keyword
+                )
+                dismiss()
             }
         }
     }
@@ -347,7 +264,7 @@ private extension M2SourceCheckReportStepsItemStatus {
         }
     }
 
-    var tone: SourceStatusBadge.Tone {
+    var pageTone: SourceReportPageTone {
         switch self {
         case .pass: .success
         case .fail: .failure

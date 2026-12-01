@@ -1,13 +1,11 @@
 import Foundation
 import ReaderCoreBridge
-import ReaderDesign
 import SwiftUI
 
 struct SourceEditScreen: View {
     let source: M2SourceListEntry
     let coordinator: SourceManagementCoordinator
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.readerTheme) private var theme
     @State private var draftName: String
     @State private var draft: String
     @State private var saving = false
@@ -25,43 +23,32 @@ struct SourceEditScreen: View {
     }
 
     var body: some View {
-        Form {
-            Section("基本资料") {
-                TextField("书源名称", text: $draftName)
-                    .readerTypography(ReaderDesignMetrics.sourceRowTitle)
-                    .accessibilityIdentifier("source.edit.name")
-                Text(source.baseUrl)
-                    .readerTypography(ReaderDesignMetrics.sourceStatusText)
-                    .foregroundStyle(theme.secondaryText)
-            }
-            Section("书源规则") {
-                TextEditor(text: $draft)
-                    .readerTypography(ReaderDesignMetrics.sourceFilterFieldText)
-                    .frame(minHeight: CGFloat(ReaderDesignMetrics.sourceImportPasteHeight))
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .accessibilityLabel("书源规则 JSON")
-                    .accessibilityIdentifier("source.edit.rules")
-            }
-            if let message = issue {
-                Section {
-                    Text(message)
-                        .readerTypography(ReaderDesignMetrics.rowDetail)
-                        .foregroundStyle(theme.danger)
-                        .accessibilityIdentifier("source.edit.conflict")
-                }
-            }
-        }
-        .navigationTitle("编辑书源")
-        .navigationBarTitleDisplayMode(.inline)
-        .readerNavigationBar()
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
-            ToolbarItem(placement: .confirmationAction) {
-                Button(saving ? "保存中" : "保存") { save() }
-                    .disabled(saving || source.sourceVersion == nil || draftName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .accessibilityIdentifier("source.edit.save")
-            }
+        SourceEditPage(state: pageState, send: handle)
+    }
+
+    private var pageState: SourceEditPageUiState {
+        SourceEditPageUiState(
+            name: draftName,
+            rules: draft,
+            baseURL: source.baseUrl,
+            saving: saving,
+            issue: issue,
+            canSave: !saving
+                && source.sourceVersion != nil
+                && !draftName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        )
+    }
+
+    private func handle(_ intent: SourceEditPageIntent) {
+        switch intent {
+        case .changeName(let value):
+            draftName = value
+        case .changeRules(let value):
+            draft = value
+        case .cancel:
+            dismiss()
+        case .save:
+            save()
         }
     }
 

@@ -4,6 +4,7 @@ import ReaderCoreBridge
 public struct LibraryHost: Sendable {
     public let dataDirectory: URL
     public let probe: LibraryProbe
+    public let supportsDedicatedSourceGroups: Bool
     public let info: CoreInfoData
     public let runtime: CoreRuntimeActor
     public let network: NetworkAndWebHost?
@@ -33,7 +34,11 @@ public struct LibraryHost: Sendable {
                   !probe.observation.freshStorage || layout?.layoutId == "reader-sqlite-47-remote" else {
                 throw CoreBridgeFailure.endpointMismatch
             }
-            return LibraryHost(dataDirectory: directory, probe: probe, info: info, runtime: runtime, network: network)
+            return LibraryHost(
+                dataDirectory: directory, probe: probe,
+                supportsDedicatedSourceGroups: layout?.layoutId != "reader-sqlite-47-remote",
+                info: info, runtime: runtime, network: network
+            )
         } catch {
             await runtime.close()
             throw error

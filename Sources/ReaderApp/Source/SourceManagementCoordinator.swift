@@ -2,17 +2,6 @@ import Foundation
 import ReaderCoreBridge
 import ReaderHost
 
-struct SourceImportPreview: Sendable {
-    let params: M2SourceImportParams
-    let existing: M2SourceListEntry?
-}
-
-struct GroupedSourceImportPreview: Sendable {
-    let revision: Int64
-    let candidates: [M2SourceImportParams]
-    let existing: Set<String>
-}
-
 @MainActor
 final class SourceManagementCoordinator {
     enum Failure: Error {
@@ -21,6 +10,7 @@ final class SourceManagementCoordinator {
         case importPreviewChanged
         case operationInFlight
         case conditionalEditUnavailable
+        case standaloneGroupUnavailable
         case loginUnavailable
         case loginHostUnavailable
         case originalUnresolved(M2RulesMutationApplyParams, any Error)
@@ -29,15 +19,25 @@ final class SourceManagementCoordinator {
 
     let runtime: CoreRuntimeActor
     let network: NetworkAndWebHost?
+    let grouping: SourceGroupingBackend
     let checkBatch = SourceCheckBatch()
     let importBatch = SourceImportBatch()
     private var mutating = false
     private(set) var pendingMutation: M2RulesMutationApplyParams?
+#if DEBUG
+    var mutationApplyForTesting: ((M2RulesMutationApplyParams) async throws -> M2RulesMutationReceipt)?
+    var mutationQueryForTesting: ((M2RulesMutationQueryParams) async throws -> M2RulesMutationQueryData)?
+    var sequentialGroupEditForTesting: ((M2SourceImportParams, String) async throws -> M2RulesMutationReceipt)?
+#endif
 
-    init(runtime: CoreRuntimeActor, network: NetworkAndWebHost? = nil) {
+    init(runtime: CoreRuntimeActor, network: NetworkAndWebHost? = nil,
+         grouping: SourceGroupingBackend = .derivedBookSource) {
         self.runtime = runtime
         self.network = network
+        self.grouping = grouping
     }
+
+    var supportsStandaloneGroups: Bool { grouping == .catalogMutation }
 
     func list(_ params: M2SourceListParams = .init()) async throws -> M2SourceListData {
         try await runtime.request(ReaderM2.sourceList, params).value
@@ -68,25 +68,26 @@ final class SourceManagementCoordinator {
         }
     }
 
-    /// Library47 derives groups from the existing raw bookSource. Each confirmed
-    /// new entry uses source.import and keeps those bytes without a local group table.
-    func previewUngroupedImport(_ document: Data) async throws -> [SourceImportChoice] {
-        let parsed = try decodeImportCandidates(document)
-        let existing = try await list().sources
-        var seen: Set<String> = []
-        return try parsed.map { candidate in
-            guard let id = candidate.sourceId, seen.insert(id).inserted else { throw Failure.invalidDraft }
-            return .init(id: id, name: candidate.name ?? string(candidate.bookSource?["bookSourceName"]) ?? id,
-                         group: string(candidate.bookSource?["bookSourceGroup"]),
-                         preview: .init(params: candidate, existing: existing.first { $0.sourceId == id }))
-        }
-    }
-
-    /// Step one decodes a source document and asks Core for the current group revision.
+    /// Step one admits every document item and snapshots Core's group/version fences.
     func previewGroupedImport(_ document: Data) async throws -> GroupedSourceImportPreview {
         let candidates = try decodeImportCandidates(document)
-        let existing = Set(try await list().sources.map(\.sourceId))
-        return .init(revision: try await groups().revision, candidates: candidates, existing: existing)
+        var seen: Set<String> = []
+        for candidate in candidates {
+            guard let id = candidate.sourceId, seen.insert(id).inserted else { throw Failure.invalidDraft }
+        }
+        let catalog = try await groups()
+        let existing = try await list().sources
+        let versions = Dictionary(uniqueKeysWithValues: existing.compactMap { source in
+            source.sourceVersion.map { (source.sourceId, $0) }
+        })
+        return .init(
+            revision: catalog.revision,
+            candidates: candidates,
+            existingVersions: versions,
+            existingWithoutVersion: Set(existing.filter { $0.sourceVersion == nil }.map(\.sourceId)),
+            groups: catalog.groups,
+            memberships: catalog.memberships
+        )
     }
 
     private func decodeImportCandidates(_ document: Data) throws -> [M2SourceImportParams] {
@@ -104,24 +105,189 @@ final class SourceManagementCoordinator {
         }
     }
 
-    /// Steps two and three consume the explicit selection and grouping strategy.
-    /// Core verifies the revision and applies the selected items in the original operation.
     func confirmGroupedImport(_ preview: GroupedSourceImportPreview, selected: Set<String>,
                               strategy: M2SourceGroupedImportParamsStrategy,
                               targetGroupId: String? = nil, targetGroupName: String? = nil) async throws
-        -> M2RulesMutationReceipt {
-        let items = preview.candidates.filter { $0.sourceId.map(selected.contains) == true }
-        guard !items.isEmpty, items.count == selected.count else {
-            throw Failure.invalidDraft
+        -> SourceGroupedImportReport {
+        if targetGroupId != nil, targetGroupName != nil { throw Failure.invalidDraft }
+        let targetName = try validatedTargetGroupName(
+            preview, strategy: strategy, targetGroupId: targetGroupId, targetGroupName: targetGroupName
+        )
+        let items = try selectedGroupedItems(preview, selected: selected)
+        switch grouping {
+        case .catalogMutation:
+            return try await confirmCatalogGroupedImport(
+                preview, items: items, selected: selected, strategy: strategy,
+                targetGroupId: targetGroupId, targetGroupName: targetGroupName
+            )
+        case .derivedBookSource:
+            return try await confirmDerivedGroupedImport(
+                preview, items: items, strategy: strategy, targetGroupId: targetGroupId,
+                targetName: targetName
+            )
         }
-        guard selected.isDisjoint(with: preview.existing) else { throw Failure.conditionalEditUnavailable }
-        return try await apply(.sourceImportGrouped(.init(params: .init(
+    }
+
+    private func selectedGroupedItems(
+        _ preview: GroupedSourceImportPreview, selected: Set<String>
+    ) throws -> [M2SourceImportParams] {
+        var items: [M2SourceImportParams] = []
+        for candidate in preview.candidates {
+            guard let id = candidate.sourceId, selected.contains(id) else { continue }
+            if preview.existingWithoutVersion.contains(id) { throw Failure.conditionalEditUnavailable }
+            items.append(.init(
+                sourceId: candidate.sourceId, name: candidate.name, baseUrl: candidate.baseUrl,
+                rules: candidate.rules, bookSource: candidate.bookSource,
+                useSourceReplacement: candidate.useSourceReplacement,
+                expectedVersion: preview.existingVersions[id]
+            ))
+        }
+        guard !items.isEmpty, items.count == selected.count else { throw Failure.invalidDraft }
+        return items
+    }
+
+    private func validatedTargetGroupName(
+        _ preview: GroupedSourceImportPreview, strategy: M2SourceGroupedImportParamsStrategy,
+        targetGroupId: String?, targetGroupName: String?
+    ) throws -> String? {
+        if strategy == .preserve {
+            guard targetGroupId == nil, targetGroupName == nil else { throw Failure.invalidDraft }
+            return nil
+        }
+        if let targetGroupId {
+            if targetGroupId.isEmpty { return "" }
+            guard let group = preview.groups.first(where: { $0.groupId == targetGroupId }) else {
+                throw Failure.importPreviewChanged
+            }
+            return group.name
+        }
+        guard let targetGroupName else { throw Failure.invalidDraft }
+        let name = try validatedGroupName(targetGroupName)
+        guard !preview.groups.contains(where: { $0.name == name }) else { throw Failure.invalidDraft }
+        return name
+    }
+
+    private func confirmCatalogGroupedImport(
+        _ preview: GroupedSourceImportPreview, items: [M2SourceImportParams], selected: Set<String>,
+        strategy: M2SourceGroupedImportParamsStrategy, targetGroupId: String?, targetGroupName: String?
+    ) async throws -> SourceGroupedImportReport {
+        let receipt = try await apply(.sourceImportGrouped(.init(params: .init(
             expectedRevision: preview.revision, strategy: strategy, targetGroupId: targetGroupId,
             targetGroupName: targetGroupName, items: items
         )))) {
-            let current = Set(try await self.list().sources.map(\.sourceId))
-            guard selected.isDisjoint(with: current) else { throw Failure.importPreviewChanged }
+            let catalog = try await self.groups()
+            guard catalog.revision == preview.revision else { throw Failure.importPreviewChanged }
+            let current = try await self.list()
+            let versions = Dictionary(uniqueKeysWithValues: current.sources.compactMap { source in
+                source.sourceVersion.map { (source.sourceId, $0) }
+            })
+            for id in selected where preview.existingVersions[id] != nil {
+                guard versions[id] == preview.existingVersions[id] else {
+                    throw Failure.importPreviewChanged
+                }
+            }
         }
+        guard case .sourceImportGrouped(let terminal) = receipt else {
+            throw Failure.invalidDraft
+        }
+        let names = Dictionary(uniqueKeysWithValues: preview.groups.map { ($0.groupId, $0.name) })
+        let rows = terminal.data.results.map { result in
+            SourceGroupedImportRow(
+                id: result.sourceId,
+                name: result.name ?? result.sourceId,
+                status: result.status == .imported ? .imported : .failed,
+                groupName: result.groupId.flatMap { names[$0] } ?? targetGroupName,
+                error: result.error
+            )
+        }
+        return .init(backend: .catalogMutation, rows: rows, atomicReceipt: terminal)
+    }
+
+    private func confirmDerivedGroupedImport(
+        _ preview: GroupedSourceImportPreview, items: [M2SourceImportParams],
+        strategy: M2SourceGroupedImportParamsStrategy, targetGroupId: String?, targetName: String?
+    ) async throws -> SourceGroupedImportReport {
+        let current = try await list().sources
+        let currentByID = Dictionary(uniqueKeysWithValues: current.map { ($0.sourceId, $0) })
+        let previewIDs = Set(preview.existingVersions.keys).union(preview.existingWithoutVersion)
+        guard Set(currentByID.keys) == previewIDs else {
+            throw Failure.importPreviewChanged
+        }
+        for (id, expected) in preview.existingVersions {
+            guard currentByID[id]?.sourceVersion == expected else {
+                throw Failure.importPreviewChanged
+            }
+        }
+        if let targetGroupId, !targetGroupId.isEmpty {
+            let catalog = try await groups()
+            guard catalog.groups.contains(where: { $0.groupId == targetGroupId }) else {
+                throw Failure.importPreviewChanged
+            }
+        }
+
+        let names = Dictionary(uniqueKeysWithValues: preview.groups.map { ($0.groupId, $0.name) })
+        let memberships = Dictionary(uniqueKeysWithValues: preview.memberships.map {
+            ($0.sourceId, $0.groupId.isEmpty ? "" : names[$0.groupId] ?? "")
+        })
+        var rows: [SourceGroupedImportRow] = []
+        for (index, item) in items.enumerated() {
+            guard let id = item.sourceId else { throw Failure.invalidDraft }
+            let label = item.name ?? string(item.bookSource?["bookSourceName"]) ?? id
+            let fileGroup = (string(item.bookSource?["bookSourceGroup"]) ?? "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let groupName: String
+            switch strategy {
+            case .preserve:
+                groupName = memberships[id] ?? fileGroup
+            case .fill:
+                groupName = memberships[id] ?? (fileGroup.isEmpty ? targetName ?? "" : fileGroup)
+            case .all:
+                groupName = targetName ?? ""
+            }
+            do {
+                if !groupName.isEmpty { _ = try validatedGroupName(groupName) }
+                guard var bookSource = item.bookSource else { throw Failure.invalidDraft }
+                bookSource["bookSourceGroup"] = .string(groupName)
+                let params = M2SourceImportParams(
+                    sourceId: item.sourceId, name: item.name, baseUrl: item.baseUrl,
+                    rules: item.rules, bookSource: bookSource,
+                    useSourceReplacement: item.useSourceReplacement,
+                    expectedVersion: preview.existingVersions[id]
+                )
+                let receipt: M2RulesMutationReceipt
+                if let version = preview.existingVersions[id] {
+                    receipt = try await saveEdit(params, expectedVersion: version)
+                } else {
+                    receipt = try await confirmImport(.init(params: params, existing: nil))
+                }
+                if case .sourceImport(let terminal) = receipt, terminal.data.imported {
+                    rows.append(.init(
+                        id: id, name: label, status: .imported,
+                        groupName: groupName, error: nil
+                    ))
+                } else if case .rejected(let rejected) = receipt {
+                    rows.append(.init(
+                        id: id, name: label, status: .failed,
+                        groupName: groupName, error: rejected.data.error.message
+                    ))
+                } else {
+                    throw Failure.invalidDraft
+                }
+            } catch let failure as Failure {
+                if case .importPreviewChanged = failure { throw failure }
+                rows.append(.init(
+                    id: id, name: label, status: .failed,
+                    groupName: groupName, error: "第 \(index + 1) 条未写入"
+                ))
+            } catch {
+                if pendingMutation != nil { throw error }
+                rows.append(.init(
+                    id: id, name: label, status: .failed,
+                    groupName: groupName, error: "第 \(index + 1) 条未写入"
+                ))
+            }
+        }
+        return .init(backend: .derivedBookSource, rows: rows, atomicReceipt: nil)
     }
 
     private func importCandidate(_ params: M2SourceImportParams) throws -> M2SourceImportParams {
@@ -174,6 +340,254 @@ final class SourceManagementCoordinator {
 
     func mutateGroup(_ params: M2SourceGroupMutateParams) async throws -> M2RulesMutationReceipt {
         try await apply(.sourceGroupMutate(.init(params: params)))
+    }
+
+    func createGroup(name: String) async throws -> SourceGroupMutationOutcome {
+        guard supportsStandaloneGroups else { throw Failure.standaloneGroupUnavailable }
+        let name = try validatedGroupName(name)
+        let catalog = try await groups()
+        guard !catalog.groups.contains(where: { $0.name == name }) else { throw Failure.invalidDraft }
+        let receipt = try await mutateGroup(.init(
+            expectedRevision: catalog.revision, action: .create, name: name
+        ))
+        return try catalogOutcome(receipt)
+    }
+
+    func renameGroup(groupId: String, name: String) async throws -> SourceGroupMutationOutcome {
+        let name = try validatedGroupName(name)
+        let catalog = try await groups()
+        guard catalog.groups.contains(where: { $0.groupId == groupId }),
+              !catalog.groups.contains(where: { $0.groupId != groupId && $0.name == name }) else {
+            throw Failure.importPreviewChanged
+        }
+        switch grouping {
+        case .catalogMutation:
+            let receipt = try await mutateGroup(.init(
+                expectedRevision: catalog.revision, action: .rename, groupId: groupId, name: name
+            ))
+            return try catalogOutcome(receipt)
+        case .derivedBookSource:
+            let ids = catalog.memberships.filter { $0.groupId == groupId }.map(\.sourceId).sorted()
+            guard !ids.isEmpty else { throw Failure.standaloneGroupUnavailable }
+            return try await writeGroupMembership(
+                ids, groupName: name, action: .rename, groupId: groupId
+            )
+        }
+    }
+
+    func deleteGroup(groupId: String, moveMembersTo targetGroupId: String? = nil) async throws
+        -> SourceGroupMutationOutcome {
+        let catalog = try await groups()
+        guard catalog.groups.contains(where: { $0.groupId == groupId }) else {
+            throw Failure.importPreviewChanged
+        }
+        switch grouping {
+        case .catalogMutation:
+            let receipt = try await mutateGroup(.init(
+                expectedRevision: catalog.revision, action: .delete, groupId: groupId,
+                targetGroupId: targetGroupId ?? ""
+            ))
+            return try catalogOutcome(receipt)
+        case .derivedBookSource:
+            let ids = catalog.memberships.filter { $0.groupId == groupId }.map(\.sourceId).sorted()
+            guard !ids.isEmpty else { throw Failure.standaloneGroupUnavailable }
+            let targetName: String
+            if let targetGroupId, !targetGroupId.isEmpty {
+                guard targetGroupId != groupId,
+                      let group = catalog.groups.first(where: { $0.groupId == targetGroupId }) else {
+                    throw Failure.importPreviewChanged
+                }
+                targetName = group.name
+            } else {
+                targetName = ""
+            }
+            return try await writeGroupMembership(
+                ids, groupName: targetName, action: .delete, groupId: groupId
+            )
+        }
+    }
+
+    func assignSources(_ sourceIds: [String], toGroup targetGroupId: String?) async throws
+        -> SourceGroupMutationOutcome {
+        let catalog = try await groups()
+        let ids = Array(Set(sourceIds)).sorted()
+        guard !ids.isEmpty else { throw Failure.invalidDraft }
+        switch grouping {
+        case .catalogMutation:
+            if let targetGroupId, targetGroupId != "",
+               !catalog.groups.contains(where: { $0.groupId == targetGroupId }) {
+                throw Failure.importPreviewChanged
+            }
+            let receipt = try await mutateGroup(.init(
+                expectedRevision: catalog.revision, action: .assign,
+                targetGroupId: targetGroupId ?? "", sourceIds: ids
+            ))
+            return try catalogOutcome(receipt)
+        case .derivedBookSource:
+            let targetName: String
+            if let targetGroupId, !targetGroupId.isEmpty {
+                guard let group = catalog.groups.first(where: { $0.groupId == targetGroupId }) else {
+                    throw Failure.importPreviewChanged
+                }
+                targetName = group.name
+            } else {
+                targetName = ""
+            }
+            return try await writeGroupMembership(
+                ids, groupName: targetName, action: .assign, groupId: targetGroupId ?? ""
+            )
+        }
+    }
+
+    private func catalogOutcome(_ receipt: M2RulesMutationReceipt) throws
+        -> SourceGroupMutationOutcome {
+        guard case .sourceGroupMutate(let terminal) = receipt else { throw Failure.invalidDraft }
+        return .init(
+            action: terminal.data.action, groupId: terminal.data.groupId,
+            affectedSourceIds: terminal.data.affectedSourceIds, receipts: [receipt]
+        )
+    }
+
+    private func writeGroupMembership(
+        _ sourceIds: [String], groupName: String, action: M2SourceGroupMutateDataAction, groupId: String
+    ) async throws -> SourceGroupMutationOutcome {
+        let sources = try await list().sources
+        let byID = Dictionary(uniqueKeysWithValues: sources.map { ($0.sourceId, $0) })
+        var receipts: [M2RulesMutationReceipt] = []
+        var affected: [String] = []
+        var attempted: [String] = []
+        var failures: [SourceGroupMutationFailure] = []
+        var compensated: [String] = []
+        var originalGroups: [String: String] = [:]
+        for (offset, id) in sourceIds.enumerated() {
+            attempted.append(id)
+            guard let source = byID[id], let version = source.sourceVersion,
+                  var bookSource = source.bookSource else {
+                failures.append(.init(sourceId: id, phase: .notAttempted,
+                                      message: "书源或当前版本已变化"))
+                continue
+            }
+            let originalGroup = source.bookSourceGroup
+                ?? string(source.bookSource?["bookSourceGroup"]) ?? ""
+            bookSource["bookSourceGroup"] = .string(groupName)
+            let params = M2SourceImportParams(
+                sourceId: id, name: source.name, baseUrl: source.baseUrl,
+                bookSource: bookSource, expectedVersion: version
+            )
+            do {
+                let receipt = try await sequentialGroupEdit(params, expectedVersion: version)
+                receipts.append(receipt)
+                switch receipt {
+                case .sourceImport(let terminal) where terminal.data.imported
+                    && terminal.data.sourceId == id:
+                    affected.append(id)
+                    originalGroups[id] = originalGroup
+                case .rejected(let rejected):
+                    failures.append(.init(sourceId: id, phase: .edit,
+                                          message: rejected.data.error.message))
+                default:
+                    failures.append(.init(sourceId: id, phase: .edit,
+                                          message: "Core 未返回该书源的写入回执"))
+                }
+            } catch {
+                if pendingMutation != nil {
+                    failures.append(.init(sourceId: id, phase: .unresolved,
+                                          message: "写入回执尚未核对"))
+                    for remaining in sourceIds.dropFirst(offset + 1) {
+                        attempted.append(remaining)
+                        failures.append(.init(sourceId: remaining, phase: .notAttempted,
+                                              message: "前一书源操作尚未核对"))
+                    }
+                    break
+                }
+                failures.append(.init(sourceId: id, phase: .edit, message: String(describing: error)))
+            }
+        }
+        if !failures.isEmpty, !affected.isEmpty, pendingMutation == nil {
+            await compensateGroupMembership(
+                affected: &affected, compensated: &compensated, originalGroups: originalGroups,
+                groupName: groupName, receipts: &receipts, failures: &failures
+            )
+        }
+        return .init(
+            action: action, groupId: groupId, affectedSourceIds: affected, receipts: receipts,
+            attemptedSourceIds: attempted, failures: failures,
+            compensatedSourceIds: compensated
+        )
+    }
+
+    /// A failed sequential batch may already have changed earlier sources.
+    /// Roll back only when a fresh exact version still shows our intended
+    /// group; any concurrent edit aborts that source's compensation.
+    private func compensateGroupMembership(
+        affected: inout [String], compensated: inout [String],
+        originalGroups: [String: String], groupName: String,
+        receipts: inout [M2RulesMutationReceipt],
+        failures: inout [SourceGroupMutationFailure]
+    ) async {
+        let current: [M2SourceListEntry]
+        do {
+            current = try await list().sources
+        } catch {
+            for id in affected {
+                failures.append(.init(sourceId: id, phase: .compensation,
+                                      message: "无法读取当前版本，未执行补偿"))
+            }
+            return
+        }
+        let byID = Dictionary(uniqueKeysWithValues: current.map { ($0.sourceId, $0) })
+        for id in Array(affected) where originalGroups[id] != groupName {
+            guard let source = byID[id], let version = source.sourceVersion,
+                  var bookSource = source.bookSource else {
+                failures.append(.init(sourceId: id, phase: .compensation,
+                                      message: "当前版本不可用，未执行补偿"))
+                continue
+            }
+            guard (source.bookSourceGroup ?? string(source.bookSource?["bookSourceGroup"]) ?? "") == groupName else {
+                failures.append(.init(sourceId: id, phase: .compensation,
+                                      message: "分组已被其他操作更新，未覆盖"))
+                continue
+            }
+            bookSource["bookSourceGroup"] = .string(originalGroups[id] ?? "")
+            let params = M2SourceImportParams(
+                sourceId: id, name: source.name, baseUrl: source.baseUrl,
+                bookSource: bookSource, expectedVersion: version
+            )
+            do {
+                let receipt = try await sequentialGroupEdit(params, expectedVersion: version)
+                receipts.append(receipt)
+                if case .sourceImport(let terminal) = receipt,
+                   terminal.data.imported, terminal.data.sourceId == id {
+                    affected.removeAll { $0 == id }
+                    compensated.append(id)
+                } else {
+                    failures.append(.init(sourceId: id, phase: .compensation,
+                                          message: "Core 未确认补偿写入"))
+                }
+            } catch {
+                failures.append(.init(sourceId: id, phase: .compensation,
+                                      message: String(describing: error)))
+                if pendingMutation != nil { break }
+            }
+        }
+    }
+
+    private func sequentialGroupEdit(
+        _ params: M2SourceImportParams, expectedVersion: String
+    ) async throws -> M2RulesMutationReceipt {
+#if DEBUG
+        if let sequentialGroupEditForTesting {
+            return try await sequentialGroupEditForTesting(params, expectedVersion)
+        }
+#endif
+        return try await saveEdit(params, expectedVersion: expectedVersion)
+    }
+
+    func setGroupEnabled(groupId: String, enabled: Bool) async throws -> [M2RulesMutationReceipt] {
+        let catalog = try await groups()
+        let ids = catalog.memberships.filter { $0.groupId == groupId }.map(\.sourceId)
+        guard !ids.isEmpty else { return [] }
+        return try await updateEnabled(sourceIds: ids.sorted(), enabled: enabled)
     }
 
     func delete(_ params: M2SourceDeleteParams) async throws -> M2RulesMutationReceipt {
@@ -236,79 +650,8 @@ final class SourceManagementCoordinator {
         return report
     }
 
-    func subscriptions() async throws -> M2RuleSubListData {
-        try await runtime.request(ReaderM2.ruleSubList, .init()).value
-    }
-
-    func subscription(_ params: M2RuleSubKeyParams) async throws -> M2RuleSubGetData {
-        try await runtime.request(ReaderM2.ruleSubGet, params).value
-    }
-
-    func saveSourceSubscription(name: String, url: URL, existing: M2RuleSubData?) async throws -> M2RulesMutationReceipt {
-        let id = existing?.id ?? Int64.random(in: 1...Int64.max / 1024)
-        let params = M2RuleSubPutParams(
-            id: id, name: name, url: url.absoluteString, type: 3, customOrder: existing?.customOrder,
-            autoUpdate: existing?.autoUpdate, update: existing?.update
-        )
-        return try await apply(.ruleSubPut(.init(params: params))) {
-            let current = try await self.subscription(.init(id: id)).sub
-            if let existing {
-                guard let current, current.type == 3, current.name == existing.name,
-                      current.url == existing.url, current.update == existing.update,
-                      current.customOrder == existing.customOrder, current.autoUpdate == existing.autoUpdate else {
-                    throw Failure.invalidSubscription
-                }
-            } else if current != nil {
-                throw Failure.invalidSubscription
-            }
-        }
-    }
-
-    func putSubscription(_ params: M2RuleSubPutParams) async throws -> M2RulesMutationReceipt {
-        try await apply(.ruleSubPut(.init(params: params)))
-    }
-
-    func deleteSubscription(_ params: M2RuleSubKeyParams) async throws -> M2RulesMutationReceipt {
-        try await apply(.ruleSubDelete(.init(params: params)))
-    }
-
-    func previewSubscription(_ params: M2RuleSubUpdatePreviewParams) async throws -> M2RuleSubUpdatePreviewData {
-        try await runtime.request(ReaderM2.ruleSubUpdatePreviewV1, params).value
-    }
-
-    func fetchSubscriptionPreview(_ sub: M2RuleSubData) async throws -> M2RuleSubUpdatePreviewData {
-        guard sub.type == 3 else { throw Failure.invalidSubscription }
-        guard let network else { throw Failure.loginHostUnavailable }
-        let head = try await runtime.request(ReaderM2.rulesMutationQuery, .init()).value.head
-        let response = try await network.fetch(.init(timeoutMs: 30_000, url: sub.url))
-        guard let remoteJson = response.body, !remoteJson.isEmpty else {
-            throw Failure.invalidSubscription
-        }
-        let expectation = M2RuleSubUpdatePreviewExpected(
-            subscription: .init(id: sub.id, name: sub.name, url: sub.url, type: sub.type,
-                                customOrder: sub.customOrder, autoUpdate: sub.autoUpdate, update: sub.update),
-            rulesHead: head.map { .init(operationId: $0.operationId, sequence: $0.sequence,
-                                       payloadFingerprint: $0.payloadFingerprint) }
-        )
-        return try await previewSubscription(.init(subscriptionId: sub.id, remoteJson: remoteJson,
-                                                  expected: expectation))
-    }
-
-    func confirmSubscription(_ preview: M2RuleSubUpdatePreviewData, sourceIds: [String]) async throws
-        -> M2RulesMutationReceipt {
-        let selectable = Set(preview.changes.filter {
-            $0.kind == .added || $0.kind == .update
-        }.map(\.sourceId))
-        guard !sourceIds.isEmpty, Set(sourceIds).count == sourceIds.count,
-              Set(sourceIds).isSubset(of: selectable) else { throw Failure.importPreviewChanged }
-        return try await apply(.ruleSubUpdateApplyV1(.init(params: .init(
-            planId: preview.planId, sourceIds: sourceIds
-        ))))
-    }
-
     func query(_ original: M2RulesMutationApplyParams) async throws -> M2RulesMutationQueryData {
-        try await runtime.request(ReaderM2.rulesMutationQuery,
-                                  .init(operationId: original.operationId, expected: original)).value
+        try await mutationQuery(.init(operationId: original.operationId, expected: original))
     }
 
     func verifyPending(expectedOperationId: String? = nil) async throws -> M2RulesMutationReceipt? {
@@ -317,33 +660,88 @@ final class SourceManagementCoordinator {
               expectedOperationId == nil || original.operationId == expectedOperationId else { return nil }
         mutating = true
         defer { mutating = false }
-        let receipt = try await query(original).receipt
-        if receipt != nil { pendingMutation = nil }
+        guard let receipt = try await query(original).receipt else { return nil }
+        let binding = receiptBinding(receipt)
+        guard binding.operationId == original.operationId,
+              binding.sequence == original.sequence else {
+            throw CoreBridgeFailure.endpointMismatch
+        }
+        pendingMutation = nil
         return receipt
     }
 
-    private func apply(_ mutation: M2RulesMutation,
-                       admission: () async throws -> Void = {}) async throws -> M2RulesMutationReceipt {
+    func apply(_ mutation: M2RulesMutation,
+               admission: () async throws -> Void = {}) async throws -> M2RulesMutationReceipt {
         guard !mutating, pendingMutation == nil else { throw Failure.operationInFlight }
         mutating = true
         defer { mutating = false }
-        let head = try await runtime.request(ReaderM2.rulesMutationQuery, .init()).value.head
+        let head = try await mutationQuery(.init()).head
         try await admission()
         let sequence = (head?.sequence ?? 0) + 1
         let original = M2RulesMutationApplyParams(operationId: "\(UUID().uuidString.lowercased())/\(sequence)",
                                                  sequence: sequence, mutation: mutation)
         pendingMutation = original
         do {
-            let receipt = try await runtime.request(ReaderM2.rulesMutationApply, original).value
+            let receipt = try await mutationApply(original)
+            let binding = receiptBinding(receipt)
+            guard binding.operationId == original.operationId,
+                  binding.sequence == original.sequence else {
+                throw CoreBridgeFailure.endpointMismatch
+            }
             pendingMutation = nil
             return receipt
         } catch {
-            if let observed = try? await query(original), let receipt = observed.receipt {
+            if let observed = try? await mutationQuery(.init(
+                operationId: original.operationId, expected: original
+            )), let receipt = observed.receipt,
+               receiptBinding(receipt).operationId == original.operationId,
+               receiptBinding(receipt).sequence == original.sequence {
                 pendingMutation = nil
                 return receipt
             }
+            // Exact receipt is the only proof of commit or rejection. Core's
+            // internal/IO failure remains unknown, and an absent or superseded
+            // receipt cannot prove that the original mutation did not run.
             throw Failure.originalUnresolved(original, error)
         }
+    }
+
+    private func mutationQuery(_ params: M2RulesMutationQueryParams) async throws
+        -> M2RulesMutationQueryData {
+#if DEBUG
+        if let mutationQueryForTesting { return try await mutationQueryForTesting(params) }
+#endif
+        return try await runtime.request(ReaderM2.rulesMutationQuery, params).value
+    }
+
+    private func mutationApply(_ params: M2RulesMutationApplyParams) async throws
+        -> M2RulesMutationReceipt {
+#if DEBUG
+        if let mutationApplyForTesting { return try await mutationApplyForTesting(params) }
+#endif
+        return try await runtime.request(ReaderM2.rulesMutationApply, params).value
+    }
+
+    private func receiptBinding(_ receipt: M2RulesMutationReceipt) -> M2RulesMutationBinding {
+        switch receipt {
+        case .sourceImport(let value): value.binding
+        case .sourceUpdate(let value): value.binding
+        case .sourceDelete(let value): value.binding
+        case .sourceGroupMutate(let value): value.binding
+        case .sourceImportGrouped(let value): value.binding
+        case .ruleSubPut(let value): value.binding
+        case .ruleSubDelete(let value): value.binding
+        case .ruleSubUpdateApplyV1(let value): value.binding
+        case .rejected(let value): value.binding
+        }
+    }
+
+    private func validatedGroupName(_ raw: String) throws -> String {
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name.count <= 32, !["全部分组", "未分组"].contains(name) else {
+            throw Failure.invalidDraft
+        }
+        return name
     }
 
     private func string(_ value: ReaderM1JSONValue?) -> String? {

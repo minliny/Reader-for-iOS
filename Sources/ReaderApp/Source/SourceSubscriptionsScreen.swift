@@ -11,12 +11,13 @@ struct SourceSubscriptionsScreen: View {
     @State private var busy = false
     @State private var active: Surface?
     @State private var pendingDelete: M2RuleSubData?
+    @State private var confirmation: ReaderConfirmation?
+    @State private var confirmationGeneration = 0
     @State private var feedback = SourceSubscriptionFeedback()
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.readerTheme) private var theme
     @Environment(\.scenePhase) private var phase
 
-    private var frontmost: Bool { active == nil && pendingDelete == nil }
+    private var frontmost: Bool { active == nil && pendingDelete == nil && confirmation == nil }
     private var actionBlocked: Bool { busy || feedback.recovery != nil }
 
     private enum Surface: Identifiable {
@@ -32,46 +33,13 @@ struct SourceSubscriptionsScreen: View {
     }
 
     var body: some View {
-        Group {
-            if let stored {
-                let subscriptions = stored.filter { $0.type == 3 }
-                if subscriptions.isEmpty {
-                    PageState(state: .empty("还没有规则订阅"))
-                } else {
-                    ScrollView {
-                        LazyVStack(spacing: CGFloat(ReaderDesignMetrics.spaceSmall)) {
-                            ForEach(subscriptions, id: \.id, content: row)
-                        }
-                        .padding(CGFloat(ReaderDesignMetrics.screenInset))
-                    }
-                    .refreshable { await reload() }
-                }
-            } else {
-                PageState(state: loadFailed ? .failed("无法读取规则订阅", actionGeneration: 0) : .loading) { _ in
-                    Task { await reload() }
-                }
-            }
+        SourceSubscriptionsPage(state: pageState, send: handle)
+        .refreshable { await reload() }
+        .onChange(of: frontmost) { _, visible in
+            if !visible { feedback.toast.dismiss() }
         }
-        .background(theme.background)
-        .navigationTitle("规则订阅")
-        .navigationBarTitleDisplayMode(.inline)
-        .readerNavigationBar()
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("关闭") { dismiss() }.accessibilityIdentifier("source.subscription.close")
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button { active = .add } label: { ReaderIcon(ReaderIconRegistry.add) }
-                    .accessibilityLabel("新增订阅")
-                    .accessibilityIdentifier("source.subscription.add")
-                    .disabled(actionBlocked || stored == nil)
-            }
-        }
+        .onDisappear { feedback.toast.dismiss() }
         .task { await reload() }
-        .modifier(SourceSubscriptionNotices(feedback: feedback, coordinator: coordinator, frontmost: frontmost) { receipt in
-            await reload()
-            if case .rejected = receipt { notify("上一次订阅操作未生效。", key: "verify.rejected") }
-        })
         .sheet(item: $active, onDismiss: { Task { await reload() } }) { value in
             NavigationStack {
                 switch value {
@@ -81,53 +49,87 @@ struct SourceSubscriptionsScreen: View {
                 }
             }
         }
-        .alert("删除规则订阅？", isPresented: Binding(
-            get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }
-        ), presenting: pendingDelete) { sub in
-            Button("取消", role: .cancel) {}
-            Button("删除订阅", role: .destructive) { delete(sub) }
-        } message: { _ in
-            Text("只删除此订阅。此前已经导入的书源会保留。")
+        .readerConfirmation(deleteConfirmation) { _ in
+            guard let pendingDelete else { return }
+            delete(pendingDelete)
         }
     }
 
-    private func row(_ sub: M2RuleSubData) -> some View {
-        VStack(alignment: .leading, spacing: CGFloat(ReaderDesignMetrics.spaceExtraSmall)) {
-            HStack {
-                ReaderIcon(ReaderIconRegistry.sourceSubscription)
-                Text(sub.name).readerTypography(ReaderDesignMetrics.sourceRowTitle)
-                Spacer()
-                Menu {
-                    Button("编辑订阅") { active = .edit(sub) }
-                        .accessibilityIdentifier("source.subscription.edit.\(sub.id)")
-                    Button("删除订阅", role: .destructive) { pendingDelete = sub }
-                } label: {
-                    ReaderIcon(ReaderIconRegistry.more)
-                        .frame(width: CGFloat(ReaderDesignMetrics.minimumActionTarget), height: CGFloat(ReaderDesignMetrics.minimumActionTarget))
-                }
-                .accessibilityLabel("\(sub.name)的更多操作")
-                .accessibilityIdentifier("source.subscription.more.\(sub.id)")
-                .disabled(actionBlocked)
+    private var pageState: SourceSubscriptionsPageUiState {
+        let subscriptions = stored.map { values in
+            values.filter(\.isBookSourceSubscription).map {
+                SourceSubscriptionPageRowUiState(
+                    id: String($0.id), name: $0.name, url: $0.url
+                )
             }
-            Text(sub.url)
-                .readerTypography(ReaderDesignMetrics.sourceStatusText)
-                .foregroundStyle(theme.secondaryText)
-                .lineLimit(2)
-            Button { preview(sub) } label: {
-                Label {
-                    Text("预览版本差异").readerTypography(ReaderDesignMetrics.sourceFilterFieldText)
-                } icon: {
-                    ReaderIcon(ReaderIconRegistry.refresh)
-                }
-            }
-            .buttonStyle(.bordered)
-            .disabled(actionBlocked)
-            .accessibilityIdentifier("source.subscription.preview.\(sub.id)")
         }
-        .padding(CGFloat(ReaderDesignMetrics.cardPadding))
-        .background(theme.surface, in: RoundedRectangle(cornerRadius: CGFloat(ReaderDesignMetrics.cardRadius)))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("source.subscription.row.\(sub.id)")
+        return SourceSubscriptionsPageUiState(
+            subscriptions: subscriptions,
+            loaded: stored != nil,
+            loadFailed: loadFailed,
+            busy: busy,
+            recovery: feedback.recovery.map {
+                SourceSubscriptionRecoveryPageUiState(
+                    generation: $0.generation,
+                    available: frontmost && !feedback.verifying
+                )
+            },
+            toast: frontmost && phase == .active ? feedback.toast.message : nil,
+            foregroundOccupied: active != nil || pendingDelete != nil || confirmation != nil
+        )
+    }
+
+    private func handle(_ intent: SourceSubscriptionsPageIntent) {
+        switch intent {
+        case .close:
+            dismiss()
+        case .add:
+            active = .add
+        case .edit(let id):
+            guard let numericID = Int64(id),
+                  let sub = stored?.first(where: { $0.id == numericID }) else { return }
+            active = .edit(sub)
+        case .preview(let id):
+            guard let numericID = Int64(id),
+                  let sub = stored?.first(where: { $0.id == numericID }) else { return }
+            preview(sub)
+        case .delete(let id):
+            guard let numericID = Int64(id),
+                  let sub = stored?.first(where: { $0.id == numericID }) else { return }
+            requestDelete(sub)
+        case .retry:
+            Task { await reload() }
+        case .recover(let generation, let action):
+            recover(generation: generation, action: action)
+        }
+    }
+
+    private func recover(generation: Int, action: Int) {
+        guard frontmost, let recovery = feedback.recovery,
+              recovery.generation == generation, action == generation else { return }
+        feedback.verifying = true
+        Task {
+            defer { feedback.verifying = false }
+            do {
+                let receipt = try await coordinator.verifyPending(expectedOperationId: recovery.operationId)
+                guard feedback.recovery == recovery else { return }
+                if let receipt {
+                    feedback.track(nil)
+                    await reload()
+                    if case .rejected = receipt {
+                        notify("上一次订阅操作未生效。", key: "verify.rejected")
+                    }
+                } else if coordinator.pendingMutation?.operationId != recovery.operationId {
+                    feedback.track(nil)
+                } else {
+                    notify("暂未收到可核对的结果。", key: "verify.pending")
+                }
+            } catch {
+                if feedback.recovery == recovery {
+                    notify("暂未收到可核对的结果。", key: "verify.pending")
+                }
+            }
+        }
     }
 
     private func reload() async {
@@ -168,6 +170,28 @@ struct SourceSubscriptionsScreen: View {
         }
     }
 
+    private var deleteConfirmation: Binding<ReaderConfirmation?> {
+        Binding(
+            get: { confirmation },
+            set: { updated in
+                confirmation = updated
+                if updated == nil { pendingDelete = nil }
+            }
+        )
+    }
+
+    private func requestDelete(_ sub: M2RuleSubData) {
+        confirmationGeneration += 1
+        pendingDelete = sub
+        confirmation = ReaderConfirmation(
+            title: "删除规则订阅？",
+            message: "只删除此订阅。此前已经导入的书源会保留。",
+            confirmTitle: "删除订阅",
+            generation: confirmationGeneration,
+            confirmAccessibilityIdentifier: "source.subscription.delete.confirm"
+        )
+    }
+
     private func notify(_ message: String, key: String) {
         feedback.toast.show(message: message, key: key, feedbackEnabled: frontmost, sceneActive: phase == .active)
     }
@@ -191,36 +215,65 @@ struct SourceSubscriptionEditor: View {
     }
 
     var body: some View {
-        Form {
-            Section("订阅信息") {
-                TextField("订阅名称", text: $name)
-                    .readerTypography(ReaderDesignMetrics.rowLabel)
-                    .accessibilityIdentifier("source.subscription.name")
-                TextField("规则包网址", text: $url)
-                    .keyboardType(.URL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .readerTypography(ReaderDesignMetrics.rowLabel)
-                    .accessibilityIdentifier("source.subscription.url")
+        SourceSubscriptionEditorPage(state: pageState, send: handle)
+    }
+
+    private var pageState: SourceSubscriptionEditorPageUiState {
+        SourceSubscriptionEditorPageUiState(
+            isNew: sub == nil,
+            name: name,
+            url: url,
+            saving: saving,
+            recovery: feedback.recovery.map {
+                SourceSubscriptionRecoveryPageUiState(
+                    generation: $0.generation,
+                    available: phase == .active && !feedback.verifying
+                )
+            },
+            message: nil,
+            toast: phase == .active ? feedback.toast.message : nil,
+            canSave: !saving && feedback.recovery == nil
+                && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                && url.sourceDocumentURL != nil
+        )
+    }
+
+    private func handle(_ intent: SourceSubscriptionEditorPageIntent) {
+        switch intent {
+        case .changeName(let value):
+            name = value
+        case .changeURL(let value):
+            url = value
+        case .cancel:
+            dismiss()
+        case .save:
+            save()
+        case .recover(let generation, let action):
+            recover(generation: generation, action: action)
+        }
+    }
+
+    private func recover(generation: Int, action: Int) {
+        guard phase == .active, let recovery = feedback.recovery,
+              recovery.generation == generation, action == generation else { return }
+        feedback.verifying = true
+        Task {
+            defer { feedback.verifying = false }
+            do {
+                let receipt = try await coordinator.verifyPending(expectedOperationId: recovery.operationId)
+                guard feedback.recovery == recovery else { return }
+                if let receipt {
+                    feedback.track(nil)
+                    if case .ruleSubPut = receipt { dismiss() } else { showSaveFailure() }
+                } else if coordinator.pendingMutation?.operationId != recovery.operationId {
+                    feedback.track(nil)
+                } else {
+                    notifyUnresolved()
+                }
+            } catch {
+                if feedback.recovery == recovery { notifyUnresolved() }
             }
         }
-        .disabled(saving || feedback.recovery != nil)
-        .navigationTitle(sub == nil ? "新增规则订阅" : "编辑规则订阅")
-        .navigationBarTitleDisplayMode(.inline)
-        .readerNavigationBar()
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
-            ToolbarItem(placement: .confirmationAction) {
-                Button(saving ? "保存中" : "保存") { save() }
-                    .disabled(saving || feedback.recovery != nil
-                        || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || url.sourceDocumentURL == nil)
-                    .accessibilityIdentifier("source.subscription.save")
-            }
-        }
-        .modifier(SourceSubscriptionNotices(feedback: feedback, coordinator: coordinator) { receipt in
-            if case .ruleSubPut = receipt { dismiss() }
-            else { showSaveFailure() }
-        })
     }
 
     private func save() {
@@ -246,6 +299,11 @@ struct SourceSubscriptionEditor: View {
         feedback.toast.show(message: "订阅保存未完成，已保留编辑内容。", key: "editor.save",
                             feedbackEnabled: true, sceneActive: phase == .active)
     }
+
+    private func notifyUnresolved() {
+        feedback.toast.show(message: "暂未收到可核对的结果。", key: "verify.pending",
+                            feedbackEnabled: true, sceneActive: phase == .active)
+    }
 }
 
 struct SourceSubscriptionPreviewContent: View {
@@ -256,39 +314,41 @@ struct SourceSubscriptionPreviewContent: View {
     @Environment(\.readerTheme) private var theme
 
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: CGFloat(ReaderDesignMetrics.spaceSmall)) {
-                HStack {
-                    Text("版本差异").readerTypography(ReaderDesignMetrics.pageTitle)
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer()
-                    Text("已选 \(selected.count) 项")
-                        .readerTypography(ReaderDesignMetrics.sourceStatusText)
-                        .foregroundStyle(theme.secondaryText)
+        ReaderPageScaffold("") {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: CGFloat(ReaderDesignMetrics.spaceSmall)) {
+                    HStack {
+                        Text("版本差异").readerTypography(ReaderDesignMetrics.pageTitle)
+                            .accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        Text("已选 \(selected.count) 项")
+                            .readerTypography(ReaderDesignMetrics.sourceStatusText)
+                            .foregroundStyle(theme.secondaryText)
+                    }
+                    if preview.changes.isEmpty {
+                        PageState(state: .empty("没有发现版本差异")).frame(minHeight: 165)
+                    }
+                    ForEach(preview.changes, id: \.sourceId, content: change)
                 }
-                if preview.changes.isEmpty {
-                    PageState(state: .empty("没有发现版本差异")).frame(minHeight: 165)
+                .padding(CGFloat(ReaderDesignMetrics.screenInset))
+                .frame(maxWidth: 650)
+                .frame(maxWidth: .infinity)
+            }
+            .background(theme.background)
+            .safeAreaInset(edge: .bottom) {
+                Button(action: confirm) {
+                    Text(committing ? "正在应用" : "应用所选规则")
+                        .foregroundStyle(theme.onAccent)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget))
                 }
-                ForEach(preview.changes, id: \.sourceId, content: change)
+                .buttonStyle(.borderedProminent)
+                .tint(theme.accentFill)
+                .disabled(selected.isEmpty || committing)
+                .padding(CGFloat(ReaderDesignMetrics.screenInset))
+                .background(theme.surface)
+                .accessibilityIdentifier("source.subscription.apply")
             }
-            .padding(CGFloat(ReaderDesignMetrics.screenInset))
-            .frame(maxWidth: 650)
-            .frame(maxWidth: .infinity)
-        }
-        .background(theme.background)
-        .safeAreaInset(edge: .bottom) {
-            Button(action: confirm) {
-                Text(committing ? "正在应用" : "应用所选规则")
-                    .foregroundStyle(theme.onAccent)
-                    .frame(maxWidth: .infinity)
-                    .frame(minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget))
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(theme.accentFill)
-            .disabled(selected.isEmpty || committing)
-            .padding(CGFloat(ReaderDesignMetrics.screenInset))
-            .background(theme.surface)
-            .accessibilityIdentifier("source.subscription.apply")
         }
     }
 
@@ -326,7 +386,8 @@ struct SourceSubscriptionPreviewScreen: View {
     let coordinator: SourceManagementCoordinator
     @State private var selected: Set<String>
     @State private var committing = false
-    @State private var confirming = false
+    @State private var confirmation: ReaderConfirmation?
+    @State private var confirmationGeneration = 0
     @State private var feedback = SourceSubscriptionFeedback()
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
@@ -338,25 +399,71 @@ struct SourceSubscriptionPreviewScreen: View {
     }
 
     var body: some View {
-        SourceSubscriptionPreviewContent(preview: preview, selected: $selected, committing: committing) { confirming = true }
-            .disabled(feedback.recovery != nil)
-            .navigationTitle("订阅差异预览")
-            .navigationBarTitleDisplayMode(.inline)
-            .readerNavigationBar()
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() } }
+        SourceSubscriptionPreviewPage(state: pageState, send: handle)
+            .readerConfirmation($confirmation) { _ in commit() }
+    }
+
+    private var pageState: SourceSubscriptionPreviewPageUiState {
+        let occupied = confirmation != nil
+        return SourceSubscriptionPreviewPageUiState(
+            changes: preview.changes.map {
+                SourceSubscriptionChangePageUiState(
+                    sourceId: $0.sourceId,
+                    name: $0.name,
+                    kind: $0.kind.pageState
+                )
+            },
+            selected: selected,
+            committing: committing,
+            recovery: feedback.recovery.map {
+                SourceSubscriptionRecoveryPageUiState(
+                    generation: $0.generation,
+                    available: !occupied && phase == .active && !feedback.verifying
+                )
+            },
+            toast: !occupied && phase == .active ? feedback.toast.message : nil,
+            foregroundOccupied: occupied
+        )
+    }
+
+    private func handle(_ intent: SourceSubscriptionPreviewPageIntent) {
+        switch intent {
+        case .close:
+            dismiss()
+        case .toggle(let sourceId):
+            if selected.contains(sourceId) {
+                selected.remove(sourceId)
+            } else {
+                selected.insert(sourceId)
             }
-            .modifier(SourceSubscriptionNotices(feedback: feedback, coordinator: coordinator, frontmost: !confirming) { receipt in
-                if case .ruleSubUpdateApplyV1 = receipt { dismiss() }
-                else { showApplyFailure() }
-            })
-            .alert("应用订阅规则？", isPresented: $confirming) {
-                Button("取消", role: .cancel) {}
-                Button("确认应用") { commit() }
-                    .accessibilityIdentifier("source.subscription.confirm")
-            } message: {
-                Text("将按预览应用 \(selected.count) 条新增或更新的规则。")
+        case .apply:
+            requestApplyConfirmation()
+        case .recover(let generation, let action):
+            recover(generation: generation, action: action)
+        }
+    }
+
+    private func recover(generation: Int, action: Int) {
+        guard confirmation == nil, phase == .active, let recovery = feedback.recovery,
+              recovery.generation == generation, action == generation else { return }
+        feedback.verifying = true
+        Task {
+            defer { feedback.verifying = false }
+            do {
+                let receipt = try await coordinator.verifyPending(expectedOperationId: recovery.operationId)
+                guard feedback.recovery == recovery else { return }
+                if let receipt {
+                    feedback.track(nil)
+                    if case .ruleSubUpdateApplyV1 = receipt { dismiss() } else { showApplyFailure() }
+                } else if coordinator.pendingMutation?.operationId != recovery.operationId {
+                    feedback.track(nil)
+                } else {
+                    notifyUnresolved()
+                }
+            } catch {
+                if feedback.recovery == recovery { notifyUnresolved() }
             }
+        }
     }
 
     private func commit() {
@@ -377,9 +484,26 @@ struct SourceSubscriptionPreviewScreen: View {
         }
     }
 
+    private func requestApplyConfirmation() {
+        confirmationGeneration += 1
+        confirmation = ReaderConfirmation(
+            title: "应用订阅规则？",
+            message: "将按预览应用 \(selected.count) 条新增或更新的规则。",
+            confirmTitle: "确认应用",
+            generation: confirmationGeneration,
+            isDestructive: false,
+            confirmAccessibilityIdentifier: "source.subscription.confirm"
+        )
+    }
+
     private func showApplyFailure() {
         feedback.toast.show(message: "应用未完成。若版本已变化，请关闭后重新预览。", key: "preview.apply",
-                            feedbackEnabled: !confirming, sceneActive: phase == .active)
+                            feedbackEnabled: confirmation == nil, sceneActive: phase == .active)
+    }
+
+    private func notifyUnresolved() {
+        feedback.toast.show(message: "暂未收到可核对的结果。", key: "verify.pending",
+                            feedbackEnabled: confirmation == nil, sceneActive: phase == .active)
     }
 }
 
@@ -410,68 +534,19 @@ private final class SourceSubscriptionFeedback {
     }
 }
 
-private struct SourceSubscriptionNotices: ViewModifier {
-    let feedback: SourceSubscriptionFeedback
-    let coordinator: SourceManagementCoordinator
-    var frontmost = true
-    let onReceipt: (M2RulesMutationReceipt) async -> Void
-    @Environment(\.scenePhase) private var phase
-
-    func body(content: Content) -> some View {
-        content
-            .overlay(alignment: .top) {
-                if let recovery = feedback.recovery {
-                    RecoveryNotice(title: "需要核对订阅操作", message: "上一次变更尚未确认，可重新核对结果。",
-                                   generation: recovery.generation,
-                                   action: feedback.verifying ? nil : .init(title: "核对原操作", generation: recovery.generation),
-                                   availability: frontmost) { generation, actionGeneration in
-                        guard generation == recovery.generation, actionGeneration == generation else { return }
-                        verify(recovery)
-                    }
-                    .padding(CGFloat(ReaderDesignMetrics.spaceSmall))
-                }
-            }
-            .overlay(alignment: .bottom) {
-                if active, let message = feedback.toast.message {
-                    TransientToast(message: message).padding(CGFloat(ReaderDesignMetrics.spaceSmall))
-                }
-            }
-            .onChange(of: active) { _, visible in if !visible { feedback.toast.dismiss() } }
-            .onDisappear { feedback.toast.dismiss() }
-    }
-
-    private var active: Bool { frontmost && phase == .active }
-
-    private func verify(_ recovery: SourceSubscriptionFeedback.Recovery) {
-        guard active, !feedback.verifying, feedback.recovery == recovery else { return }
-        feedback.verifying = true
-        Task {
-            defer { feedback.verifying = false }
-            do {
-                let receipt = try await coordinator.verifyPending(expectedOperationId: recovery.operationId)
-                guard feedback.recovery == recovery else { return }
-                if let receipt {
-                    feedback.track(nil)
-                    await onReceipt(receipt)
-                } else if coordinator.pendingMutation?.operationId != recovery.operationId {
-                    feedback.track(nil)
-                } else {
-                    notifyUnresolved()
-                }
-            } catch {
-                if feedback.recovery == recovery { notifyUnresolved() }
-            }
-        }
-    }
-
-    private func notifyUnresolved() {
-        feedback.toast.show(message: "暂未收到可核对的结果。", key: "verify.pending",
-                            feedbackEnabled: frontmost, sceneActive: phase == .active)
-    }
-}
-
 extension M2RuleSubUpdateChangeKind {
     var canApply: Bool { self == .added || self == .update }
+
+    var pageState: SourceSubscriptionChangeKindPageUiState {
+        switch self {
+        case .added: .added
+        case .update: .update
+        case .unchanged: .unchanged
+        case .localOnly: .localOnly
+        case .conflict: .conflict
+        case .removedRemote: .removedRemote
+        }
+    }
 
     var label: String {
         switch self {
@@ -492,4 +567,10 @@ extension M2RuleSubUpdateChangeKind {
         case .unchanged, .localOnly: .neutral
         }
     }
+}
+
+extension M2RuleSubData {
+    static let bookSourceType: Int64 = 0
+
+    var isBookSourceSubscription: Bool { type == Self.bookSourceType }
 }
