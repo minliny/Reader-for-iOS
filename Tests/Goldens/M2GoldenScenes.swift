@@ -17,7 +17,8 @@ enum M2GoldenScenes {
             NavigationStack {
                 SourceCatalogContent(
                     sources: sources, groups: groups, query: .constant(""), groupID: .constant(nil),
-                    selection: .constant([]), selecting: false, onAction: { _ in }
+                    selection: .constant([]), selecting: false,
+                    supportsStandaloneGroups: false, onAction: { _ in }
                 )
                 .navigationTitle("书源管理")
                 .navigationBarTitleDisplayMode(.inline)
@@ -25,10 +26,16 @@ enum M2GoldenScenes {
             }
         case "m2-source-report":
             NavigationStack {
-                SourceReportContent(rows: reports, filter: .constant(.all), onSelect: { _ in })
-                    .navigationTitle("批量检测报告")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .readerNavigationBar()
+                SourceReportsPage(
+                    state: SourceReportsPageUiState(
+                        rows: reports.map(\.pageState),
+                        running: false,
+                        completed: reports.filter { $0.filter == .passed }.count,
+                        failed: reports.filter { $0.filter == .failed }.count,
+                        total: reports.count
+                    ),
+                    send: { _ in }
+                )
             }
         case "m2-source-report-detail":
             NavigationStack { SourceDiagnosticScreen(row: reports[1]) }

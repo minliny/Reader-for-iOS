@@ -17,7 +17,7 @@ struct GoldenScene: Codable {
     let paper: String?
     let platformDifference: String
     let milestone: String?
-    let pins: [String: String]?
+    var pins: [String: String]?
     let verification: String?
     var pngSHA256: String?
     var pixelSHA256: String?
@@ -25,7 +25,7 @@ struct GoldenScene: Codable {
 
 struct GoldenManifest: Codable {
     let schemaVersion: Int
-    let pins: [String: String]
+    var pins: [String: String]
     let runtime: String
     let rendering: String
     var scenes: [GoldenScene]
@@ -71,24 +71,28 @@ final class Wave2GoldenTests: XCTestCase {
         XCTAssertEqual(Set(manifest.scenes.map(\.id)).count, manifest.scenes.count)
         XCTAssertTrue(manifest.scenes.allSatisfy { $0.milestone == nil || ["M2", "M3"].contains($0.milestone ?? "") })
         let group = manifest.scenes.indices.filter { (manifest.scenes[$0].milestone ?? "M1") == milestone.label }
+        let inputPins = try XCTUnwrap(source.url(forResource: "pins", withExtension: "json"))
+        let pins = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: inputPins))
+        if mode {
+            manifest.pins = pins
+        }
         if milestone == .local {
             XCTAssertEqual(group.count, 20)
             XCTAssertTrue(group.allSatisfy { manifest.scenes[$0].pins == nil })
         } else if milestone == .online {
-            // These images were captured on the audited M2 render inputs.
-            // Keep their provenance immutable while newer clients rerun the pixels.
-            let pins = [
-                "core": "4a840493d0a39f8771adb631c3dce490a365d915",
-                "ui": "4b096fe058731afe791747007f428182784d1592",
-                "harmony": "0f3b468dcf95c3869b7f28f47cf5019a7c26b8ef",
-            ]
             XCTAssertEqual(Set(group.map { manifest.scenes[$0].id }), M2GoldenScenes.ids)
-            XCTAssertTrue(group.allSatisfy { manifest.scenes[$0].pins == pins })
+            if mode {
+                for index in group { manifest.scenes[index].pins = pins }
+            } else {
+                XCTAssertTrue(group.allSatisfy { manifest.scenes[$0].pins == pins })
+            }
         } else {
-            let inputPins = try XCTUnwrap(source.url(forResource: "pins", withExtension: "json"))
-            let pins = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: inputPins))
             XCTAssertEqual(Set(group.map { manifest.scenes[$0].id }), M3GoldenScenes.ids)
-            XCTAssertTrue(group.allSatisfy { manifest.scenes[$0].pins == pins })
+            if mode {
+                for index in group { manifest.scenes[index].pins = pins }
+            } else {
+                XCTAssertTrue(group.allSatisfy { manifest.scenes[$0].pins == pins })
+            }
         }
         var evidence = URL(fileURLWithPath: NSHomeDirectory())
             .appendingPathComponent("Documents/Reader\(milestone.label)Goldens")

@@ -50,18 +50,25 @@ def accept_recording(recording, milestone):
     images = {}
     for baseline, output in zip(original["scenes"], recorded["scenes"]):
         scene = baseline["id"]
-        if baseline.get("milestone") != milestone:
+        if (baseline.get("milestone") or "M1") != milestone:
             require(output == baseline, f"Recording changed a previously reviewed scene {scene}")
             verify_png(baselines, baseline)
             continue
-        require(baseline["pins"] == pins, f"Stale {milestone} pins: {scene}")
+        if milestone != "M1":
+            require(baseline["pins"] == pins, f"Stale {milestone} pins: {scene}")
         require(scene_metadata(output) == scene_metadata(baseline), f"Recording changed {milestone} metadata for {scene}")
         name = scene + ".png"
-        require(name not in images and re.fullmatch(rf"{milestone.lower()}-[a-z0-9-]+\.png", name), f"Invalid {milestone} ID: {scene}")
+        prefix = "" if milestone == "M1" else milestone.lower() + "-"
+        require(
+            name not in images
+            and re.fullmatch(rf"{prefix}[a-z0-9-]+\.png", name),
+            f"Invalid {milestone} ID: {scene}",
+        )
         images[name] = verify_png(recording, output)
     require({path.name for path in recording.iterdir()} == {"manifest.json", *images},
             f"Recording must contain exactly the {milestone} PNGs and one manifest")
-    require(len(images) >= (7 if milestone == "M2" else 5), f"Missing {milestone} scenes")
+    minimum = {"M1": 20, "M2": 9, "M3": 5}[milestone]
+    require(len(images) >= minimum, f"Missing {milestone} scenes")
 
     for name, data in images.items():
         (baselines / name).write_bytes(data)
@@ -84,7 +91,7 @@ def contact_sheet(output):
     title, subtitle, label, detail = (ImageFont.truetype(font_path, size) for size in (28, 16, 14, 12))
     draw.text((pad, 13), "Reader  /  iOS golden snapshots", font=title, fill="#173b30")
     milestones = " + ".join(sorted({scene.get("milestone", "M1") for scene in scenes}))
-    draw.text((pad, 47), f"iPhone 17  /  iOS 26.5  /  {milestones}", font=subtitle, fill="#445a52")
+    draw.text((pad, 47), f"iPhone 17 Pro  /  iOS 26.5  /  {milestones}", font=subtitle, fill="#445a52")
     for index, scene in enumerate(scenes):
         x = pad + index % columns * width
         y = heading + index // columns * height
@@ -112,7 +119,7 @@ def contact_sheet(output):
 
 parser = argparse.ArgumentParser(description=__doc__)
 actions = parser.add_subparsers(dest="action", required=True)
-for milestone in ("m2", "m3"):
+for milestone in ("m1", "m2", "m3"):
     actions.add_parser(f"accept-{milestone}").add_argument("recording", type=Path)
 actions.add_parser("contact-sheet").add_argument("output", type=Path)
 options = parser.parse_args()
