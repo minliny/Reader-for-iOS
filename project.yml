@@ -29,6 +29,11 @@ targets:
         buildPhase: resources
         excludes:
           - Licenses/ReaderEbookNotices.bundle
+          # Design references and provenance stay in the source tree and test
+          # bundles. Only the runtime theme registry is copied below.
+          - Reference
+      - path: Resources/Reference/theme-registry.json
+        buildPhase: resources
       # Preserve upstream license filenames and directory boundaries.
       - path: Resources/Licenses/ReaderEbookNotices.bundle
         type: folder
@@ -50,6 +55,8 @@ targets:
     platform: iOS
     sources:
       - path: Tests/ReaderRuntimeTests
+      - path: Resources/Reference/manifest.json
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.reader.minliny.tests
