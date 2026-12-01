@@ -48,6 +48,9 @@ def main():
     paths["Sources/ReaderCoreBridge/Generated/ReaderProtocolModels.swift"] = (
         "Reader-Core", "core", core_path, None
     )
+    paths["Sources/ReaderCoreBridge/Generated/ReaderCoreClient.swift"] = (
+        "Reader-Core", "core", "bindings/ios/Sources/ReaderCoreClient/ReaderCoreClient.swift", None
+    )
     for path, expected in manifest["generatedDesign"].items():
         if path.startswith("theme/generated/ios/"):
             paths["Sources/ReaderDesign/Generated/" + Path(path).name] = (

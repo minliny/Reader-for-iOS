@@ -318,6 +318,10 @@
       "source": "reader_ebook_runtime/shell.html",
       "sha256": "e687a3c70480d8e2685c4625ad73d376dc9a3a9eed55d1aec8231eff22f64b14"
     },
+    "Sources/ReaderCoreBridge/Generated/ReaderCoreClient.swift": {
+      "source": "bindings/ios/Sources/ReaderCoreClient/ReaderCoreClient.swift",
+      "sha256": "6dc629b0cbf01f57ac6a370078d13c0c6d68425c8c4ffdab079faa842640b1c3"
+    },
     "Sources/ReaderCoreBridge/Generated/ReaderProtocolModels.swift": {
       "source": "bindings/ios/Sources/ReaderCoreClient/Generated/ReaderProtocolModels.swift",
       "sha256": "93aefa458d5319329f772c5f65befa103fe45392596861022a25125013d48eef"
