@@ -1,106 +1,234 @@
-import ReaderCoreBridge
 import ReaderHost
 import SwiftUI
 import UniformTypeIdentifiers
 
+struct M4BackupOriginalSelection: Equatable {
+    private(set) var files: [String: URL] = [:]
+
+    mutating func select(_ file: URL, for bookId: String) {
+        files[bookId] = file
+    }
+
+    mutating func remove(bookId: String) {
+        files.removeValue(forKey: bookId)
+    }
+
+    func file(for bookId: String) -> URL? {
+        files[bookId]
+    }
+
+    func originals() -> [LibraryRestoreOriginal] {
+        files.keys.sorted().compactMap { bookId in
+            files[bookId].map { LibraryRestoreOriginal(bookId: bookId, file: $0) }
+        }
+    }
+}
+
 struct M4BackupSettingsScreen: View {
     let service: M4BackupService
-    @State private var password = ""
     @State private var selectedPackage: URL?
     @State private var exported: LibraryBackupExportReceipt?
-    @State private var preview: M4LibraryPackageInspectData?
+    @State private var preview: M4BackupPreviewUiState?
+    @State private var originals: [LibraryBackupLocalOriginal] = []
+    @State private var selection = M4BackupOriginalSelection()
+    @State private var choosingOriginalBook: String?
+    @State private var importingOriginal = false
+    @State private var restoreReceipt: LibraryRestoreReceipt?
     @State private var message: String?
     @State private var importing = false
     @State private var sharing = false
     @State private var pendingOperation: String?
 
     var body: some View {
-        Form {
-            Section("密码") {
-                SecureField("备份密码", text: $password)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                Text("密码只在当前操作中传给 Core，不会写入恢复记录。")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-            Section("导出") {
-                Button("导出当前书库") {
-                    Task { await export() }
-                }
-                .disabled(password.isEmpty)
-                if let exported {
-                    LabeledContent("包 SHA-256", value: exported.packageSha256)
-                        .font(.footnote)
-                    Button("分享备份副本") { sharing = true }
-                }
-            }
-            Section("恢复") {
-                Button("选择备份包") { importing = true }
-                if let selectedPackage {
-                    Text(selectedPackage.lastPathComponent).lineLimit(1)
-                    Button("预览包清单") { Task { await inspect(selectedPackage) } }
-                    Button("应用并保留回滚点", role: .destructive) { Task { await restore(selectedPackage) } }
-                        .disabled(password.isEmpty)
-                }
-                if pendingOperation != nil {
-                    Button("继续未收口恢复") { Task { await resume() } }
-                        .disabled(password.isEmpty)
-                }
-                if let preview {
-                    Text("书籍 \(preview.counts.books) 本，书架 \(preview.counts.shelfEntries) 项")
-                        .font(.footnote)
-                }
-            }
-            if let message { Section { Text(message).foregroundStyle(.secondary) } }
-        }
+        M4BackupSettingsPage(state: pageState, send: handle)
         .navigationTitle("本地备份")
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.data, .json], allowsMultipleSelection: false) { result in
+        .fileImporter(
+            isPresented: $importing,
+            allowedContentTypes: [.data, .json],
+            allowsMultipleSelection: false
+        ) { result in
             if case .success(let urls) = result { selectedPackage = urls.first }
+        }
+        .fileImporter(
+            isPresented: $importingOriginal,
+            allowedContentTypes: [.data, .text, .pdf, .epub],
+            allowsMultipleSelection: false
+        ) { result in
+            defer { choosingOriginalBook = nil }
+            guard case .success(let urls) = result, let file = urls.first,
+                  let bookId = choosingOriginalBook else { return }
+            selection.select(file, for: bookId)
+            message = "已为 \(bookId) 选择原书文件，恢复时会校验长度与 SHA-256。"
         }
         .sheet(isPresented: $sharing) {
             if let file = exported?.file { ReaderSystemShareSheet(file: file) }
         }
         .task {
             pendingOperation = try? await service.pendingJournal()
-            if pendingOperation != nil { message = "检测到一项未收口的恢复操作，请输入原密码后继续。" }
+            if pendingOperation != nil {
+                message = "检测到一项未收口的恢复操作，请输入原密码后继续。"
+            }
         }
     }
 
-    private func export() async {
+    private var pageState: M4BackupSettingsPageUiState {
+        M4BackupSettingsPageUiState(
+            packageName: selectedPackage?.lastPathComponent,
+            exported: exported.map {
+                M4BackupExportUiState(
+                    packageSha256: $0.packageSha256,
+                    verifiedOriginalCount: $0.verifiedOriginalCount,
+                    verifiedOriginalByteLength: $0.verifiedOriginalByteLength,
+                    missingOriginalCount: $0.missingOriginalCount,
+                    unavailableOriginalCount: $0.unavailableOriginalCount,
+                    invalidOriginalCount: $0.invalidOriginalCount,
+                    missingDescriptorCount: $0.missingDescriptorCount
+                )
+            },
+            preview: preview,
+            originals: originals.map {
+                M4BackupOriginalUiState(
+                    bookId: $0.bookId,
+                    fileName: $0.original?.fileName,
+                    sourceFormat: $0.original?.sourceFormat,
+                    byteLength: $0.original?.byteLength,
+                    sha256: $0.original?.sha256,
+                    state: M4BackupOriginalStateUiState(rawValue: $0.state.rawValue)
+                        ?? .invalid,
+                    verifiedByteLength: $0.verifiedBytes?.byteLength,
+                    verifiedSha256: $0.verifiedBytes?.sha256,
+                    selectedFileName: selection.file(for: $0.bookId)?.lastPathComponent
+                )
+            },
+            restoreReceipt: restoreReceipt.map {
+                M4BackupRestoreReceiptUiState(
+                    status: receiptLabel($0.status),
+                    finalizedCount: $0.finalizedResourceCount,
+                    unavailableCount: $0.unavailableResourceCount,
+                    resources: $0.resources.map {
+                        M4BackupRestoreResourceUiState(
+                            bookId: $0.bookId,
+                            status: resourceLabel($0.status)
+                        )
+                    }
+                )
+            },
+            message: message,
+            hasPendingOperation: pendingOperation != nil,
+            canRestore: selectedPackage != nil
+        )
+    }
+
+    private func handle(_ intent: M4BackupSettingsPageIntent) {
+        switch intent {
+        case .export(let password):
+            Task { await export(password) }
+        case .choosePackage:
+            importing = true
+        case .inspect(let password):
+            guard let selectedPackage else { return }
+            Task { await inspect(selectedPackage, password: password) }
+        case .restore(let password):
+            guard let selectedPackage else { return }
+            Task { await restore(selectedPackage, password: password) }
+        case .resume(let password):
+            Task { await resume(password: password) }
+        case .share:
+            sharing = true
+        case .chooseOriginal(let bookId):
+            choosingOriginalBook = bookId
+            importingOriginal = true
+        case .removeOriginal(let bookId):
+            selection.remove(bookId: bookId)
+        }
+    }
+
+    private func export(_ password: String) async {
         do {
-            exported = try await service.export(password: password)
-            message = "已生成只读备份副本。"
+            let receipt = try await service.export(password: password)
+            exported = receipt
+            message = "已生成只读元数据备份：核对本机原件 \(receipt.verifiedOriginalCount) 本，"
+                + "缺失 \(receipt.missingOriginalCount) 本，不可读 "
+                + "\(receipt.unavailableOriginalCount) 本，无效 "
+                + "\(receipt.invalidOriginalCount) 本。原书字节未打入包内。"
         } catch {
-            message = "导出失败，请检查书库状态和密码。"
+            message = "导出失败：\(describe(error))"
         }
     }
 
-    private func inspect(_ package: URL) async {
+    private func inspect(_ package: URL, password: String) async {
         do {
-            preview = try await service.inspect(package: package, password: password)
+            async let inspected = service.inspect(package: package, password: password)
+            async let inventory = service.inspectOriginals(
+                package: package, password: password
+            )
+            let (value, rows) = try await (inspected, inventory)
+            preview = M4BackupPreviewUiState(
+                bookCount: value.counts.books,
+                shelfCount: value.counts.shelfEntries
+            )
+            originals = rows.originals
+            selection = M4BackupOriginalSelection()
             message = "清单校验通过，可继续恢复。"
         } catch {
             preview = nil
-            message = "备份包校验失败，原书库未改变。"
+            originals = []
+            selection = M4BackupOriginalSelection()
+            message = "备份包校验失败，原书库未改变：\(describe(error))"
         }
     }
 
-    private func restore(_ package: URL) async {
+    private func restore(_ package: URL, password: String) async {
         do {
-            let receipt = try await service.restore(package: package, password: password)
-            message = receipt.status == .committedCurrent ? "恢复已提交。" : "恢复已提交，等待冷启核对。"
+            let receipt = try await service.restore(
+                package: package, password: password, originals: selection.originals()
+            )
+            restoreReceipt = receipt
+            pendingOperation = try? await service.pendingJournal()
+            message = receipt.status == .committedCurrent
+                ? "恢复已提交；逐本原书状态见回执。"
+                : "恢复已提交为历史状态，需要冷启核对。"
         } catch {
-            message = "恢复失败，已尝试从物理回滚点恢复。"
+            restoreReceipt = nil
+            pendingOperation = try? await service.pendingJournal()
+            message = "恢复失败：\(describe(error))"
         }
     }
 
-    private func resume() async {
+    private func resume(password: String) async {
         do {
             let receipt = try await service.resumePending(password: password)
+            restoreReceipt = receipt
             message = receipt == nil ? "没有需要继续的恢复操作。" : "未收口恢复已继续并完成核对。"
             pendingOperation = try? await service.pendingJournal()
         } catch {
-            message = "继续恢复失败，原书库保持受保护状态。"
+            pendingOperation = try? await service.pendingJournal()
+            message = "继续恢复失败：\(describe(error))"
+        }
+    }
+
+    private func describe(_ error: Error) -> String {
+        if let localized = error as? LocalizedError,
+           let description = localized.errorDescription {
+            return description
+        }
+        return String(describing: error)
+    }
+
+    private func receiptLabel(_ status: LibraryRestoreReceiptStatus) -> String {
+        switch status {
+        case .committedCurrent: return "committedCurrent"
+        case .committedHistorical: return "committedHistorical（非当前成功恢复）"
+        }
+    }
+
+    private func resourceLabel(_ status: LibraryRestoreResourceStatus) -> String {
+        switch status {
+        case .finalized: return "finalized（已收口）"
+        case .unincluded: return "unincluded（未包含/未选择原书）"
+        case .missingDescriptor: return "missingDescriptor（缺少原书描述）"
+        case .unavailableTarget: return "unavailableTarget（目标不可用）"
+        case .rolledBack: return "rolledBack（已回滚）"
         }
     }
 }
