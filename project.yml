@@ -65,7 +65,7 @@ targets:
       - target: ReaderDesign
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: io.reader.minliny.rebuild.m1
+        PRODUCT_BUNDLE_IDENTIFIER: io.reader.minliny
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         TARGETED_DEVICE_FAMILY: "1,2"
   ReaderAppTests:
