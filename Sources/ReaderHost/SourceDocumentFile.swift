@@ -3,6 +3,7 @@ import Foundation
 public enum SourceDocumentFile {
     public enum Failure: Error {
         case invalidURL
+        case invalidContent
         case exceedsLimit
     }
 
