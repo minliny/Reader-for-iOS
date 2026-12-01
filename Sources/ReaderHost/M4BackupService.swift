@@ -129,6 +129,32 @@ public actor M4BackupService {
         return entry.operationId
     }
 
+    /// Re-associates one local original after a metadata restore. Core owns the
+    /// binding and rollback token. The Host only stages the selected bytes and
+    /// bridges the shared import parser's DTO into the M4 resource contract.
+    public func restoreResource(binding: M4LibraryResourceRestoreBinding,
+                                file: URL) async throws -> M4LibraryResourceRestoreData {
+        #if os(iOS)
+        let scoped = file.startAccessingSecurityScopedResource()
+        defer { if scoped { file.stopAccessingSecurityScopedResource() } }
+        #endif
+        let digest = try Self.sha256(file: file)
+        guard digest == binding.originalSha256 else { throw M4BackupFailure.packageHashMismatch }
+        let parsedM1 = try await runtime.request(ReaderM1.importParse, .init(
+            input: .init(bookId: binding.bookId, fileName: file.lastPathComponent, filePath: file.path)
+        )).value
+        let parsed = try bridge(parsedM1, as: M4ImportLocalBookParseData.self)
+        let current = try await runtime.request(ReaderM4.libraryResourceRestoreStatus, .init(binding: binding)).value
+        if current.status == .finalized { return current }
+        let persisted = try await runtime.request(ReaderM4.libraryResourceRestorePersist, .init(
+            binding: binding, parsed: parsed
+        )).value
+        guard let rollback = persisted.rollbackToken else { return persisted }
+        let rollbackM1 = try bridge(rollback, as: ImportLocalBookRollbackToken.self)
+        _ = try await runtime.request(ReaderM1.importFinalize, .init(rollbackToken: rollbackM1)).value
+        return try await runtime.request(ReaderM4.libraryResourceRestoreStatus, .init(binding: binding)).value
+    }
+
     private func apply(content: String, password: String, entry: JournalEntry,
                        quarantineRestoredRules: Bool) async throws -> LibraryRestoreReceipt {
         let status = try await runtime.request(ReaderM4.libraryPackageRestoreStatus, .init(
@@ -216,5 +242,19 @@ public actor M4BackupService {
 
     private static func sha256(_ value: String) -> String {
         SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private static func sha256(file: URL) throws -> String {
+        let input = try FileHandle(forReadingFrom: file)
+        defer { try? input.close() }
+        var digest = SHA256()
+        while let chunk = try input.read(upToCount: 128 * 1024), !chunk.isEmpty {
+            digest.update(data: chunk)
+        }
+        return digest.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func bridge<Input: Encodable, Output: Decodable>(_ value: Input, as: Output.Type) throws -> Output {
+        try JSONDecoder().decode(Output.self, from: JSONEncoder().encode(value))
     }
 }
