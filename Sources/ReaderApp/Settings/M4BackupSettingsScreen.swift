@@ -47,7 +47,7 @@ struct M4BackupSettingsScreen: View {
                         .disabled(password.isEmpty)
                 }
                 if let preview {
-                    Text("书籍 (preview.counts.books) 本，书架 (preview.counts.shelfEntries) 项")
+                    Text("书籍 \(preview.counts.books) 本，书架 \(preview.counts.shelfEntries) 项")
                         .font(.footnote)
                 }
             }

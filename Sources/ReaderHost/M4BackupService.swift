@@ -100,7 +100,7 @@ public actor M4BackupService {
                         quarantineRestoredRules: Bool = true) async throws -> LibraryRestoreReceipt {
         let content = try readPackage(package)
         let packageSha256 = Self.sha256(content)
-        try cachePackage(content, sha256: packageSha256)
+        _ = try cachePackage(content, sha256: packageSha256)
         let operationId = quarantineRestoredRules
             ? "quarantined-v1-\(UUID().uuidString.lowercased())"
             : UUID().uuidString.lowercased()
