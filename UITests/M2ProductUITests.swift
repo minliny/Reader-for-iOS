@@ -165,12 +165,12 @@ final class M2ProductUITests: XCTestCase {
 
     private func readSwitchAndDownload() async throws {
         tap("m2-reader-tools")
-        tapLabel("刷新正文")
+        tap("m2-reader-refresh-body")
         waitLabel("正文已刷新")
         try await verifyReaderOfflineState()
         let sourceBeforeSwitch = try XCTUnwrap(wait("m2-reader-tools").value as? String)
         tap("m2-reader-tools")
-        tapLabel("换源")
+        tap("m2-reader-switch")
         wait("m2-switch-sheet")
         let primarySource = "回环来源 primary \(suite)"
         let otherSource = "回环来源 other \(suite)"
@@ -182,7 +182,7 @@ final class M2ProductUITests: XCTestCase {
         let sourceChanged = XCTNSPredicateExpectation(predicate: changed, object: tools)
         XCTAssertEqual(XCTWaiter.wait(for: [sourceChanged], timeout: 25), .completed)
         tap("m2-reader-tools", timeout: 25)
-        tapLabel("下载")
+        tap("m2-reader-downloads")
         wait("m2-download-page")
         tap("m2-download-start-0")
         let chapter = wait("m2-download-state-1")
@@ -214,12 +214,12 @@ final class M2ProductUITests: XCTestCase {
         let blocked = [primary, other].flatMap { ["\($0)/chapter/1", "\($0)/chapter/2"] }
         for path in blocked { try await configure(path, mode: "offline") }
         tap("m2-reader-tools")
-        tapLabel("刷新正文")
+        tap("m2-reader-refresh-body")
         waitLabel("正文刷新失败，已保留当前内容和位置")
         let retained = wait("reader-text-surface")
         XCTAssertTrue(retained.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "墨纸青松")).firstMatch.exists)
         tap("m2-reader-tools")
-        tapLabel("在线目录")
+        tap("m2-reader-directory")
         tap("directory-chapter-1")
         wait("m2-reader-uncached")
         tap("m2-reader-retain-current")

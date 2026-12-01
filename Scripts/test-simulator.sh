@@ -9,6 +9,12 @@ derived="${3:?isolated DerivedData path required}"
 evidence="${4:?immutable evidence directory required}"
 mkdir -p "$evidence"
 target="platform=iOS Simulator,id=$device"
+
+reset_ui_app_data() {
+  xcrun simctl terminate "$device" io.reader.minliny 2>/dev/null || true
+  xcrun simctl uninstall "$device" io.reader.minliny 2>/dev/null || true
+  xcrun simctl uninstall "$device" io.reader.minliny.rebuild.m1.ui-tests.xctrunner 2>/dev/null || true
+}
 case "$mode" in
   build)
     python3 Scripts/sync-inputs.py --check
@@ -33,6 +39,9 @@ case "$mode" in
     codesign -d -v "$ui_runner"
     ;;
   write|cold|wave2write|wave2cold|design|m2host|m2edit|m2write|m2cold|m2ui|m2ui-source|m2ui-online|m3write|m3cold|m3speech|m3ui-manga|m3ui-speech)
+    if [[ "$mode" == m2ui* || "$mode" == m3ui-* ]]; then
+      reset_ui_app_data
+    fi
     shopt -s nullglob
     runs=("$derived"/Build/Products/*.xctestrun)
     [[ ${#runs[@]} -eq 1 ]]

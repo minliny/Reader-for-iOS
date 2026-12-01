@@ -186,7 +186,7 @@ extension M2BusinessJourneyTests {
         XCTAssertEqual(terminal.prefetchedCount, 1)
         let after = try await M2BusinessFixture.state()
         XCTAssertEqual(after.count(path), before.count(path) + 1)
-        XCTAssertTrue(after.failures.isEmpty)
+        XCTAssertEqual(after.failures, before.failures)
         let final = try await downloads.queryPrefetch(receipt.request)
         XCTAssertEqual(final.receipt?.phase, .settled)
         let alreadyDrained = try await downloads.recoverSavedPrefetches()

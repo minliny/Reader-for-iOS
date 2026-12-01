@@ -126,6 +126,23 @@ extension XCTestCase {
         return (library, network)
     }
 
+    func m2OpenLegacyGroupingRuntime(_ root: URL) async throws
+        -> (CoreRuntimeActor, NetworkAndWebHost) {
+        let network = try NetworkAndWebHost(
+            directory: root.appending(path: "legacy-network", directoryHint: .isDirectory)
+        )
+        let runtime = try await CoreRuntimeActor.open(
+            config: ReaderRuntimeConfig(
+                dataDirectory: root.appending(path: "legacy-library", directoryHint: .isDirectory).path
+            ),
+            host: network
+        )
+        let info = try await runtime.request(ReaderM1.coreInfo, .init()).value
+        XCTAssertEqual(info.storageFormat?.format, .legacy)
+        print("M2_LEGACY_GROUPING core=\(info.buildIdentity.gitCommit) format=\(info.storageFormat?.format.rawValue ?? "-")")
+        return (runtime, network)
+    }
+
     func m2Import(
         _ input: M2BusinessFixture.Source, with sources: SourceManagementCoordinator
     ) async throws -> M2RulesMutationReceiptSourceImport {

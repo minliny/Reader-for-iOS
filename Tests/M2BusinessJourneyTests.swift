@@ -179,7 +179,7 @@ final class M2BusinessJourneyTests: XCTestCase {
         let reports = try await sources.reports(for: other.id)
         XCTAssertFalse(reports.isEmpty)
         let subscription = try await sources.subscription(.init(id: 91))
-        XCTAssertEqual(subscription.sub?.type, 3)
+        XCTAssertEqual(subscription.sub?.type, M2RuleSubData.bookSourceType)
         let subscribedSource = try await sources.list(.init(sourceId: M2BusinessFixture.base + "/books/sources/subscription"))
         XCTAssertEqual(subscribedSource.sources.first?.name, "回环订阅 v2")
         let book = try await runtime.request(ReaderM1.bookshelfGet, .init(sourceId: primary.id, bookId: primary.bookID)).value
@@ -212,7 +212,10 @@ final class M2BusinessJourneyTests: XCTestCase {
         let subscriptionId: Int64 = 91
         let feed = base + "/package/1"
         try await M2BusinessFixture.configure(feed, "ok")
-        let saved = try await sources.putSubscription(.init(id: subscriptionId, name: "回环规则订阅", url: origin + "/package/1", type: 3))
+        let saved = try await sources.putSubscription(.init(
+            id: subscriptionId, name: "回环规则订阅", url: origin + "/package/1",
+            type: M2RuleSubData.bookSourceType
+        ))
         guard case .ruleSubPut(let terminal) = saved else {
             XCTFail("Expected rule subscription write, got \(saved)")
             throw M2BusinessFixture.Failure.incorrectProtocolVariant
