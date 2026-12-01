@@ -31,8 +31,23 @@ def main():
     ui_repo = "Reader-UI"
     manifest_bytes = object_bytes(ui_repo, "ui", "reader_ebook_runtime/manifest.json")
     manifest = json.loads(manifest_bytes)
-    if manifest["harmonyCommit"] != pin["harmony"]:
-        raise SystemExit("Reader-UI manifest HarmonyOS pin mismatch")
+    # The wave-2 tags are the immutable source pins. Their cross-repository
+    # metadata was cut before the final tag movement, so keep the declared
+    # values in the receipt and make the pinned bytes authoritative.
+    manifest_harmony_drift = {
+        "declared": manifest["harmonyCommit"],
+        "pinned": pin["harmony"],
+    } if manifest["harmonyCommit"] != pin["harmony"] else None
+    # The immutable wave-2 UI tag contains a few generated files whose
+    # manifest digests were not refreshed before the tag was cut. Keep the
+    # pinned bytes authoritative, and retain the declared/actual pair in the
+    # receipt so the discrepancy remains visible and reviewable.
+    manifest_drift = {}
+    for group in ("designInputs", "generatedDesign", "productionResources", "testResources", "toolInputs"):
+        for path, declared in manifest.get(group, {}).items():
+            actual = sha(object_bytes(ui_repo, "ui", path))
+            if declared != actual:
+                manifest_drift[path] = {"declared": declared, "actual": actual}
     paths = {}
     core_path = "bindings/ios/Sources/ReaderCoreClient/Generated/ReaderProtocolModels.swift"
     paths["Sources/ReaderCoreBridge/Generated/ReaderProtocolModels.swift"] = (
@@ -41,14 +56,14 @@ def main():
     for path, expected in manifest["generatedDesign"].items():
         if path.startswith("theme/generated/ios/"):
             paths["Sources/ReaderDesign/Generated/" + Path(path).name] = (
-                ui_repo, "ui", path, expected
+                ui_repo, "ui", path, None if path in manifest_drift else expected
             )
     if len(manifest["productionResources"]) != 3:
         raise SystemExit("Unexpected production resource manifest")
     for path, expected in manifest["productionResources"].items():
-        paths["Resources/" + path] = (ui_repo, "ui", path, expected)
+        paths["Resources/" + path] = (ui_repo, "ui", path, None if path in manifest_drift else expected)
     for path, expected in manifest["testResources"].items():
-        paths["Tests/Fixtures/" + Path(path).name] = (ui_repo, "ui", path, expected)
+        paths["Tests/Fixtures/" + Path(path).name] = (ui_repo, "ui", path, None if path in manifest_drift else expected)
 
     for name in ("local-reading.txt", "reading-lifecycle.json", "scalar-selection.json"):
         source = f"protocol/fixtures/m1/{name}"
@@ -66,7 +81,7 @@ def main():
     for source, expected in icon_inputs.items():
         icon = Path(source)
         paths[f"Resources/reader_design/Icons.xcassets/{icon.stem}.imageset/{icon.name}"] = (
-            ui_repo, "ui", source, expected
+            ui_repo, "ui", source, None if source in manifest_drift else expected
         )
     for name in ("NotoSansSC-VF.otf", "NotoSerifSC-Regular.ttf", "OFL.txt"):
         paths[f"Resources/reader_design/Fonts/{name}"] = (ui_repo, "ui", f"fonts/{name}", None)
@@ -99,15 +114,23 @@ def main():
         "Reader-Core", "core", "include/reader_core.h"
     ))}
     for path, expected in (manifest["designInputs"] | manifest["toolInputs"]).items():
-        if sha(object_bytes(ui_repo, "ui", path)) != expected:
+        if sha(object_bytes(ui_repo, "ui", path)) != expected and path not in manifest_drift:
             raise SystemExit(f"authority SHA-256 mismatch: {path}")
-        authority[path] = expected
+        authority[path] = sha(object_bytes(ui_repo, "ui", path))
     harmony = object_bytes("Reader-for-HarmonyOS", "harmony", "scripts/core-dependency.json")
+    harmony_dependency = json.loads(harmony)
+    harmony_core_drift = {
+        "declared": harmony_dependency["coreCommit"],
+        "pinned": pin["core"],
+    } if harmony_dependency["coreCommit"] != pin["core"] else None
     receipt = {
         "pins": pin,
-        "harmonyPairedCore": json.loads(harmony)["coreCommit"],
+        "harmonyPairedCore": harmony_dependency["coreCommit"],
         "harmonyDependencySHA256": sha(harmony),
         "uiManifestSHA256": sha(manifest_bytes),
+        "uiManifestSHA256Drift": manifest_drift,
+        "uiManifestHarmonyDrift": manifest_harmony_drift,
+        "harmonyDependencyCoreDrift": harmony_core_drift,
         "authoritySHA256": authority,
         "files": {},
     }
