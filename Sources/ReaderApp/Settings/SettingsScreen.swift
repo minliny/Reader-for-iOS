@@ -1,9 +1,11 @@
 import ReaderCoreBridge
 import ReaderDesign
+import ReaderHost
 import SwiftUI
 
 struct SettingsScreen: View {
     let runtime: CoreRuntimeActor?
+    let backups: M4BackupService?
     @AppStorage("reader.appearance") private var appearance = ReaderAppearance.system
     @AppStorage("reader.shelf.sort") private var shelfSort = ShelfSort.added
     @AppStorage("reader.keepAwake") private var keepAwake = false
@@ -45,6 +47,15 @@ struct SettingsScreen: View {
                         }
                     }
                     .accessibilityIdentifier("reader-settings-tts")
+                }
+            }
+            if let backups {
+                Section("本地备份") {
+                    NavigationLink {
+                        M4BackupSettingsScreen(service: backups)
+                    } label: {
+                        Label("导出与恢复书库", systemImage: "archivebox")
+                    }
                 }
             }
         }

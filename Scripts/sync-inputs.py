@@ -33,6 +33,10 @@ def main():
     manifest = json.loads(manifest_bytes)
     # Keep pinned UI bytes authoritative; retain any internal manifest digest
     # discrepancy on historical tags in the receipt when non-empty.
+    manifest_harmony_drift = {
+        "declared": manifest["harmonyCommit"],
+        "pinned": pin["harmony"],
+    } if manifest["harmonyCommit"] != pin["harmony"] else None
     manifest_drift = {}
     for group in ("designInputs", "generatedDesign", "productionResources", "testResources", "toolInputs"):
         for path, declared in manifest.get(group, {}).items():
@@ -122,10 +126,20 @@ def main():
                 if actual_hash != expected_hash:
                     raise SystemExit(f"UI input header mismatch: {path} -> {source_path}")
                 authority[source_path] = actual_hash
+    harmony = object_bytes("Reader-for-HarmonyOS", "harmony", "scripts/core-dependency.json")
+    harmony_dependency = json.loads(harmony)
+    harmony_core_drift = {
+        "declared": harmony_dependency["coreCommit"],
+        "pinned": pin["core"],
+    } if harmony_dependency["coreCommit"] != pin["core"] else None
     receipt = {
         "pins": pin,
+        "harmonyPairedCore": harmony_dependency["coreCommit"],
+        "harmonyDependencySHA256": sha(harmony),
         "uiManifestSHA256": sha(manifest_bytes),
         **({"uiManifestSHA256Drift": manifest_drift} if manifest_drift else {}),
+        **({"uiManifestHarmonyDrift": manifest_harmony_drift} if manifest_harmony_drift else {}),
+        **({"harmonyDependencyCoreDrift": harmony_core_drift} if harmony_core_drift else {}),
         "authoritySHA256": authority,
         "files": {},
     }

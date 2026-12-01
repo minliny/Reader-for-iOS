@@ -37,6 +37,7 @@ final class ShelfModel {
     private(set) var recovery: ShelfRecovery?
     private(set) var task: ImportProgress?
     private(set) var library: LibraryHost?
+    private(set) var backups: M4BackupService?
     private(set) var online: M2AppSession?
     private(set) var files: FileAndAssetHost?
     private var journal: ImportJournal?
@@ -64,6 +65,7 @@ final class ShelfModel {
             let assets = root.appending(path: "Assets", directoryHint: .isDirectory)
             let library = try await LibraryHost.open(directory: root.appending(path: "Library", directoryHint: .isDirectory))
             self.library = library
+            backups = M4BackupService(dataDirectory: library.dataDirectory, runtime: library.runtime)
             let online = M2AppSession(library: library, root: root)
             self.online = online
             files = FileAndAssetHost(root: assets, sandboxRoots: sandboxRoots)

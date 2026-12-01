@@ -2,6 +2,7 @@ import Foundation
 import ReaderCoreBridge
 
 public struct LibraryHost: Sendable {
+    public let dataDirectory: URL
     public let probe: LibraryProbe
     public let info: CoreInfoData
     public let runtime: CoreRuntimeActor
@@ -32,7 +33,7 @@ public struct LibraryHost: Sendable {
                   !probe.observation.freshStorage || layout?.layoutId == "reader-sqlite-47-remote" else {
                 throw CoreBridgeFailure.endpointMismatch
             }
-            return LibraryHost(probe: probe, info: info, runtime: runtime, network: network)
+            return LibraryHost(dataDirectory: directory, probe: probe, info: info, runtime: runtime, network: network)
         } catch {
             await runtime.close()
             throw error

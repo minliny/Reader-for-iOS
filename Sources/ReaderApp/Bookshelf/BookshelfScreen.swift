@@ -62,7 +62,7 @@ struct BookshelfScreen: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Route.self) { route in
                 switch route {
-                case .settings: SettingsScreen(runtime: model.library?.runtime)
+                case .settings: SettingsScreen(runtime: model.library?.runtime, backups: model.backups)
                     .toolbar(.visible, for: .navigationBar)
                 case .search:
                     if let session = model.online, let files = model.files {

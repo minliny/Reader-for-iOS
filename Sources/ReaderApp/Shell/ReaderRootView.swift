@@ -43,7 +43,7 @@ struct ReaderRootView: View {
         case .bookshelf:
             BookshelfScreen(model: model, root: root)
         case .settings:
-            NavigationStack { SettingsScreen(runtime: model.library?.runtime) }
+            NavigationStack { SettingsScreen(runtime: model.library?.runtime, backups: model.backups) }
                 .navigationBarBackButtonHidden(true)
         }
     }

@@ -4,6 +4,8 @@
     "ui": "00797043d3f992946fe196b23e62ef1e1fc5bb3c",
     "harmony": "756a705881bb05725ff157491c3741c5d00417ec"
   },
+  "harmonyPairedCore": "7b9410da636e0589683396ffa0f9cb926132f7e5",
+  "harmonyDependencySHA256": "3e143732de56fdf2ee7dc7f6fa356fb6519f28b013503ac2c483337b61c9a1c7",
   "uiManifestSHA256": "eafbc266c8f60fdab3e3bd78ca0b72a03f166d2960ca7277e2dc749c1c5120cc",
   "uiManifestSHA256Drift": {
     "theme/registry.json": {
@@ -22,6 +24,14 @@
       "declared": "ca03d976cff0f7305f967b072ae6791087b86b8f96f47fcfb42fd728e371798d",
       "actual": "3026ced26b53456e626d70600c933e28c0678277872f6ec694a8fb3214603448"
     }
+  },
+  "uiManifestHarmonyDrift": {
+    "declared": "0f3b468dcf95c3869b7f28f47cf5019a7c26b8ef",
+    "pinned": "756a705881bb05725ff157491c3741c5d00417ec"
+  },
+  "harmonyDependencyCoreDrift": {
+    "declared": "7b9410da636e0589683396ffa0f9cb926132f7e5",
+    "pinned": "44f45c837c3670806444966f8d53dcc136a36203"
   },
   "authoritySHA256": {
     "protocol/reader-command.schema.json": "c20114fc57fd7124f08211fe83a4e749d65bebae106fc6ab5c472bdfa8630f95",
