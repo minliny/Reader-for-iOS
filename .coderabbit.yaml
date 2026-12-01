@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: "zh-CN"
+early_access: false
+
+reviews:
+  profile: "chill"
+  poem: false
+  collapse_walkthrough: true
+  high_level_summary: true
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!**/Generated/**"
+    - "!Vendor/**"
+    - "!Resources/**"
+    - "!Tests/Fixtures/**"
+    - "!Tests/Goldens/**"
+    - "!**/*.xcassets/**"
+    - "!**/*.png"
+    - "!**/*.svg"
+  path_instructions:
+    - path: "**/*.swift"
+      instructions: |
+        重点核查 Swift 并发安全（@unchecked Sendable、actor 隔离与锁保护）、C ABI 句柄生命周期与错误传播，以及 Core / Host / UI 边界（禁止在 Swift 复制 Core 状态机或绕过显式 ACK）。
+    - path: "scripts/**"
+      instructions: |
+        重点核查输入指纹校验、产物验证逻辑与路径可移植性，禁止硬编码本机路径。
+    - path: "Scripts/**"
+      instructions: |
+        重点核查输入指纹校验、产物验证逻辑与路径可移植性，禁止硬编码本机路径。
