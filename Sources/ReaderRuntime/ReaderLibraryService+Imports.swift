@@ -1,4 +1,8 @@
 import Foundation
+import CryptoKit
+#if canImport(ReaderCoreClient)
+import ReaderCoreClient
+#endif
 
 extension ReaderLibraryService {
 public func importBook(at url: URL) async throws -> ReaderImportResult {
@@ -103,7 +107,7 @@ public func pendingImports() async throws -> [ReaderPendingImport] {
                                            requiresReconciliation: !$0.hasReadableImportReceipt) }
 }
 
-private func localV2(_ record: HostImportRecord) throws -> HostLocalImportV2 {
+func localV2(_ record: HostImportRecord) throws -> HostLocalImportV2 {
     guard record.protocolGeneration == 2, record.requiredCapability == HostLocalImportV2.requiredCapability,
           record.rollbackToken == nil, record.shelfParameters == nil, record.reprocessOperationID == nil,
           record.phase.rawValue.hasPrefix("v2"), let value = record.localV2,
@@ -126,7 +130,7 @@ private func localV2(_ record: HostImportRecord) throws -> HostLocalImportV2 {
     return value
 }
 
-private func finishLocalV2NonAdmission(_ record: HostImportRecord, using lease: ReaderImportStagingLease) throws -> Never {
+func finishLocalV2NonAdmission(_ record: HostImportRecord, using lease: ReaderImportStagingLease) throws -> Never {
     let state = try localV2(record)
     guard record.phase == .v2NotAdmitted, state.persistAttempts == 1, !state.persistOutcomeWasUnknown,
           state.receipts.isEmpty, let proof = state.nonAdmission,
@@ -151,7 +155,7 @@ private func finishLocalV2NonAdmission(_ record: HostImportRecord, using lease: 
     throw ReaderImportRollbackCompletion(operationId: record.id, originalFailure: record.rejection?.message)
 }
 
-private func finishLocalV2Undispatched(_ record: HostImportRecord, using lease: ReaderImportStagingLease) throws -> Never {
+func finishLocalV2Undispatched(_ record: HostImportRecord, using lease: ReaderImportStagingLease) throws -> Never {
     let state = try localV2(record)
     guard record.phase == .v2Undispatched, state.receipts.isEmpty, !state.persistOutcomeWasUnknown,
           state.persistAttempts <= 1, !hasPendingImport(record.id) else {
@@ -162,7 +166,7 @@ private func finishLocalV2Undispatched(_ record: HostImportRecord, using lease: 
     throw ReaderImportRollbackCompletion(operationId: record.id, originalFailure: record.originalFailure)
 }
 
-private func validateLocalV2Authority(_ authority: LocalImportV2Authority, binding: LocalImportV2Binding? = nil) throws {
+func validateLocalV2Authority(_ authority: LocalImportV2Authority, binding: LocalImportV2Binding? = nil) throws {
     guard authority.protocolGeneration == 2, authority.baseSchemaVersion == 38, authority.extensionSchema == 2,
           !authority.authorityEpoch.isEmpty, authority.activeLimit == 8, authority.activeCount <= authority.activeLimit,
           binding == nil || authority.authorityEpoch == binding?.authorityEpoch else {
@@ -170,7 +174,7 @@ private func validateLocalV2Authority(_ authority: LocalImportV2Authority, bindi
     }
 }
 
-private func applyLocalV2Authority(_ data: Data, record: inout HostImportRecord) throws {
+func applyLocalV2Authority(_ data: Data, record: inout HostImportRecord) throws {
     var state = try localV2(record)
     let authority = try decode(LocalImportV2Authority.self, data)
     try validateLocalV2Authority(authority)
@@ -191,7 +195,7 @@ private func applyLocalV2Authority(_ data: Data, record: inout HostImportRecord)
     try writeRecord(record)
 }
 
-private func bootstrapLocalImportV2(_ record: inout HostImportRecord, onSend: (() -> Void)? = nil) async throws {
+func bootstrapLocalImportV2(_ record: inout HostImportRecord, onSend: (() -> Void)? = nil) async throws {
     _ = try localV2(record)
     record.phase = .v2AuthorityAwaiting; try writeRecord(record)
     let reply = try await request("import.local.authority.v2", [:], mutation: true,
@@ -201,12 +205,12 @@ private func bootstrapLocalImportV2(_ record: inout HostImportRecord, onSend: ((
     try confirmLocalV2Transports(record, stage: .localV2Authority)
 }
 
-private func localV2Receipt(_ record: HostImportRecord, stage: String) throws -> [String: Any]? {
+func localV2Receipt(_ record: HostImportRecord, stage: String) throws -> [String: Any]? {
     guard let data = try localV2(record).receipts[stage] else { return nil }
     return try object(data)
 }
 
-private func localV2ReceiptError(_ receipt: [String: Any]) throws -> ReaderLibraryError {
+func localV2ReceiptError(_ receipt: [String: Any]) throws -> ReaderLibraryError {
     guard receipt["outcome"] as? String == "rejected", let error = receipt["error"] as? [String: Any],
           let code = error["code"] as? String, let message = error["message"] as? String,
           let retryable = error["retryable"] as? Bool else {
@@ -218,7 +222,7 @@ private func localV2ReceiptError(_ receipt: [String: Any]) throws -> ReaderLibra
 
 /// A transport replay/query contains the original business receipts, not
 /// the original wire envelope. Persist every accepted receipt before release.
-private func applyLocalV2Snapshot(_ data: Data, record: inout HostImportRecord, expectedStage: String? = nil) throws {
+func applyLocalV2Snapshot(_ data: Data, record: inout HostImportRecord, expectedStage: String? = nil) throws {
     var state = try localV2(record)
     let hadTerminal = state.terminalStage != nil
     let snapshot = try object(data)
@@ -287,7 +291,7 @@ private func applyLocalV2Snapshot(_ data: Data, record: inout HostImportRecord, 
     }
 }
 
-private func localV2Stage(_ record: HostImportRecord) throws -> (String, ImportMutationStage) {
+func localV2Stage(_ record: HostImportRecord) throws -> (String, ImportMutationStage) {
     switch record.phase {
     case .v2PersistAwaiting: return ("persist", .persist)
     case .v2PublishAwaiting: return ("publish", .shelf)
@@ -297,7 +301,7 @@ private func localV2Stage(_ record: HostImportRecord) throws -> (String, ImportM
     }
 }
 
-private func localV2OwnerStage(_ stage: String) throws -> ImportMutationStage {
+func localV2OwnerStage(_ stage: String) throws -> ImportMutationStage {
     switch stage {
     case "persist": return .persist
     case "publish": return .shelf
@@ -307,7 +311,7 @@ private func localV2OwnerStage(_ stage: String) throws -> ImportMutationStage {
     }
 }
 
-private func permitsLocalV2Replay(_ method: String, parameters: [String: Any], owner: PendingMutationOwner) throws -> Bool {
+func permitsLocalV2Replay(_ method: String, parameters: [String: Any], owner: PendingMutationOwner) throws -> Bool {
     guard case .importOperation(let id, let stage) = owner,
           let record = try records().first(where: { $0.id == id }), record.protocolGeneration == 2 else { return false }
     let state = try localV2(record)
@@ -332,7 +336,7 @@ private func permitsLocalV2Replay(_ method: String, parameters: [String: Any], o
     return parameters.count == 1
 }
 
-private func confirmLocalV2Transports(_ record: HostImportRecord, stage: ImportMutationStage) throws {
+func confirmLocalV2Transports(_ record: HostImportRecord, stage: ImportMutationStage) throws {
     let state = try localV2(record)
     guard let binding = state.binding else { throw ReaderLibraryError.invalidResponse("unbound original reply proof") }
     let receipt: Data?
@@ -358,7 +362,7 @@ private func confirmLocalV2Transports(_ record: HostImportRecord, stage: ImportM
     }
 }
 
-private func validateLocalV2Transport(_ reply: Result<ReaderCoreEvent, ReaderCoreClientError>, pending: PendingMutation, requestID: UInt64) throws {
+func validateLocalV2Transport(_ reply: Result<ReaderCoreEvent, ReaderCoreClientError>, pending: PendingMutation, requestID: UInt64) throws {
     guard let proof = pending.localV2Proof else { throw ReaderLibraryError.invalidResponse("unconfirmed local import transport") }
     let event = try reply.get()
     guard event.requestId == requestID else { throw ReaderLibraryError.invalidResponse("original local import wire request") }
@@ -387,7 +391,7 @@ private func validateLocalV2Transport(_ reply: Result<ReaderCoreEvent, ReaderCor
     }
 }
 
-private func localV2Parameters(_ record: HostImportRecord, stage: String) throws -> [String: Any] {
+func localV2Parameters(_ record: HostImportRecord, stage: String) throws -> [String: Any] {
     let state = try localV2(record)
     guard let binding = state.binding else { throw ReaderLibraryError.invalidResponse("missing original local import binding") }
     var params: [String: Any] = ["binding": try object(JSONEncoder().encode(binding))]
@@ -406,7 +410,7 @@ private func localV2Parameters(_ record: HostImportRecord, stage: String) throws
     return params
 }
 
-private func queryLocalV2Stage(_ record: inout HostImportRecord, stage: String) async throws -> Bool {
+func queryLocalV2Stage(_ record: inout HostImportRecord, stage: String) async throws -> Bool {
     let state = try localV2(record)
     guard let binding = state.binding else { throw ReaderLibraryError.invalidResponse("unbound local import query") }
     var params: [String: Any] = ["binding": try object(JSONEncoder().encode(binding)), "stage": stage]
@@ -436,7 +440,7 @@ private func queryLocalV2Stage(_ record: inout HostImportRecord, stage: String) 
         && binding.sequence == authority.headSequence + 1
 }
 
-private func localV2Result(_ record: HostImportRecord, pending: Bool) throws -> ReaderImportResult {
+func localV2Result(_ record: HostImportRecord, pending: Bool) throws -> ReaderImportResult {
     guard let persist = try localV2Receipt(record, stage: "persist"), persist["outcome"] as? String == "applied",
           let persisted = persist["data"] as? [String: Any], persisted["kind"] as? String == "localBook",
           let local = persisted["data"] as? [String: Any], let metadata = local["book"] as? [String: Any],
@@ -449,7 +453,7 @@ private func localV2Result(_ record: HostImportRecord, pending: Bool) throws -> 
     return ReaderImportResult(book: book, created: created, finalizationPending: pending)
 }
 
-private func applyLocalV2Settlement(_ data: Data, record: inout HostImportRecord) throws {
+func applyLocalV2Settlement(_ data: Data, record: inout HostImportRecord) throws {
     var state = try localV2(record)
     guard record.phase == .v2Terminal, let binding = state.binding, let stage = state.terminalStage,
           let receipt = try localV2Receipt(record, stage: stage), !(receipt["ackFingerprint"] as? String ?? "").isEmpty else {
@@ -462,7 +466,7 @@ private func applyLocalV2Settlement(_ data: Data, record: inout HostImportRecord
     state.settled = true; record.localV2 = state; try writeRecord(record)
 }
 
-private func continueLocalImportV2(_ original: HostImportRecord, using lease: ReaderImportStagingLease, firstPersist: Bool = false) async throws -> ReaderImportResult {
+func continueLocalImportV2(_ original: HostImportRecord, using lease: ReaderImportStagingLease, firstPersist: Bool = false) async throws -> ReaderImportResult {
     var record = original
     var directPersist = firstPersist
     var dispatched = Set<String>()
@@ -668,7 +672,7 @@ func resumeLocalReprocessOperation(_ operationID: String) async throws -> Reader
     }
 }
 
-private func finishLocalReprocess(_ original: HostImportRecord) async throws -> ReaderImportResult {
+func finishLocalReprocess(_ original: HostImportRecord) async throws -> ReaderImportResult {
     var record = original
     guard let id = record.reprocessOperationID, record.phase == .finalize,
           !hasPendingImport(record.id), let token = record.rollbackToken else {
@@ -694,7 +698,7 @@ private func finishLocalReprocess(_ original: HostImportRecord) async throws -> 
     } catch { throw ReaderLibraryError.operationPending(id) }
 }
 
-private func reprocessRejection(_ record: HostImportRecord) -> Error {
+func reprocessRejection(_ record: HostImportRecord) -> Error {
     if let rejection = record.rejection { return rejection.error }
     return ReaderLibraryError.invalidResponse(record.originalFailure ?? "reprocess was rejected before dispatch")
 }
@@ -777,12 +781,12 @@ func hasPendingImportAsset(_ bookIDs: Set<String>) throws -> Bool {
     try records().contains { bookIDs.contains("local:" + $0.hash) }
 }
 
-private func shelfBook(_ bookID: String) async throws -> ReaderBook? {
+func shelfBook(_ bookID: String) async throws -> ReaderBook? {
     struct Entry: Decodable { let book: ReaderBook? }
     return try decode(Entry.self, await request("bookshelf.get", ["sourceId": "local", "bookId": bookID])).book
 }
 
-private func requireLocal(_ book: ReaderBook) throws {
+func requireLocal(_ book: ReaderBook) throws {
     guard book.sourceId == "local" else { throw ReaderLibraryError.unsupportedFile }
 }
 

@@ -1,5 +1,6 @@
 import XCTest
 import UIKit
+import Vision
 import CryptoKit
 
 extension ReaderReadingToolsJourneyTests {

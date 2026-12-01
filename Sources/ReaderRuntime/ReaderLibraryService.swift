@@ -392,8 +392,8 @@ struct PendingMutation {
     var executingHostRequest: ReaderCoreEvent?
     var uncertainHostRequests: [ReaderCoreEvent] = []
     var lateHostHandledCount: Int = 0
-    fileprivate var localV2RequestBinding: LocalImportV2Binding? = nil
-    fileprivate var localV2Proof: LocalImportV2TransportProof? = nil
+    var localV2RequestBinding: LocalImportV2Binding? = nil
+    var localV2Proof: LocalImportV2TransportProof? = nil
 }
 struct ReaderRequestDeadlineExceeded: Error {}
 

@@ -224,7 +224,3 @@ final class ReaderOnlineSearchRestorationJourneyTests: XCTestCase {
         attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
     }
 }
-
-private extension Array {
-    var sourceToolsOnly: Element? { count == 1 ? first : nil }
-}

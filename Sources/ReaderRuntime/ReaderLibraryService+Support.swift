@@ -1,4 +1,8 @@
 import Foundation
+import CryptoKit
+#if canImport(ReaderCoreClient)
+import ReaderCoreClient
+#endif
 
 extension ReaderLibraryService {
 func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {
@@ -37,7 +41,7 @@ func responseData(_ reply: Result<ReaderCoreEvent, ReaderCoreClientError>, metho
     return try JSONSerialization.data(withJSONObject: data)
 }
 
-private static func coreErrorDetails(from event: ReaderCoreEvent) -> [String: Any]? {
+static func coreErrorDetails(from event: ReaderCoreEvent) -> [String: Any]? {
     if let details = event.error?["details"] as? [String: Any] { return details }
     guard let object = try? JSONSerialization.jsonObject(with: event.rawData) as? [String: Any] else { return nil }
     if let details = object["details"] as? [String: Any] { return details }
@@ -57,7 +61,7 @@ func progressReceipt(_ data: Data, for book: ReaderBook) throws -> ReaderProgres
 
 /// Shared by the immediate and late persist paths. This is the original
 /// persist response, never reconstructed from bookshelf/progress reads.
-private func applyPersistedReceipt(_ data: Data, record: inout HostImportRecord) throws -> [String: Any] {
+func applyPersistedReceipt(_ data: Data, record: inout HostImportRecord) throws -> [String: Any] {
     let persisted = try object(data)
     guard let token = persisted["rollbackToken"] as? [String: Any], token["kind"] as? String == "localBook",
           let tokenBody = token["token"] as? [String: Any], tokenBody["transactionId"] as? String == record.id,
@@ -88,7 +92,7 @@ func finishMutation(_ owner: PendingMutationOwner) {
     }
 }
 
-private func hasPendingImport(_ recordID: String) -> Bool {
+func hasPendingImport(_ recordID: String) -> Bool {
     unresolvedWrites.values.contains { pending in
         if pending.localV2Proof != nil { return false }
         if case .importOperation(let id, _) = pending.owner { return id == recordID }
@@ -207,12 +211,12 @@ func drainUnresolvedReplies(owner: PendingMutationOwner? = nil, importsOnly: Boo
     }
 }
 
-private func rollbackCompletion(_ record: HostImportRecord) -> ReaderImportRollbackCompletion {
+func rollbackCompletion(_ record: HostImportRecord) -> ReaderImportRollbackCompletion {
     let failure = record.rejection?.error.localizedDescription ?? record.originalFailure
     return ReaderImportRollbackCompletion(operationId: record.id, originalFailure: failure)
 }
 
-private func validateImportTerminal(_ data: Data, record: HostImportRecord, stage: ImportMutationStage) throws {
+func validateImportTerminal(_ data: Data, record: HostImportRecord, stage: ImportMutationStage) throws {
     let receipt = try object(data)
     let body = receipt["data"] as? [String: Any]
     let flag = stage == .finalize ? "finalized" : "restored"
@@ -238,7 +242,7 @@ public static func isDefiniteMutationRejection(_ error: Error) -> Bool {
     return false
 }
 
-private func isUnknownOutcome(_ error: Error) -> Bool {
+func isUnknownOutcome(_ error: Error) -> Bool {
     if error is CancellationError { return false }
     return !Self.isDefiniteMutationRejection(error)
 }
@@ -254,7 +258,7 @@ static func sha256(at url: URL) throws -> String {
 func stableSource(_ hash: String) -> URL { sourceURL.appendingPathComponent(hash + ".source") }
 
 @discardableResult
-private func commitSource(_ staged: URL, hash: String,
+func commitSource(_ staged: URL, hash: String,
                           didCreate: (ReaderImportStagingOwner.CreatedSource) throws -> Void = { _ in }) throws -> Bool {
     let destination = stableSource(hash)
     if FileManager.default.fileExists(atPath: destination.path) {
@@ -283,7 +287,7 @@ private func commitSource(_ staged: URL, hash: String,
     return true
 }
 
-private func registerSourceCreation(_ created: ReaderImportStagingOwner.CreatedSource,
+func registerSourceCreation(_ created: ReaderImportStagingOwner.CreatedSource,
                                     owner original: ReaderImportStagingOwner,
                                     using lease: ReaderImportStagingLease) throws {
     var owner = original
@@ -293,7 +297,7 @@ private func registerSourceCreation(_ created: ReaderImportStagingOwner.CreatedS
     try lease.recordCreatedSource(owner)
 }
 
-private func importResourceProof(for record: HostImportRecord, using lease: ReaderImportStagingLease) throws -> ReaderImportStagingOwner? {
+func importResourceProof(for record: HostImportRecord, using lease: ReaderImportStagingLease) throws -> ReaderImportStagingOwner? {
     let proof = try liveImportResources[record.id] ?? lease.owner(for: record.id) ?? record.localV2?.resourceOwner
     guard let proof else { return nil } // Legacy bare staging is never guessed to be ours.
     guard proof.transactionID == record.id, proof.stagedName == record.stagedName, proof.sha256 == record.hash else {
@@ -302,7 +306,7 @@ private func importResourceProof(for record: HostImportRecord, using lease: Read
     return proof
 }
 
-private func retireImportResources(_ record: HostImportRecord,
+func retireImportResources(_ record: HostImportRecord,
                                    authority: ReaderImportStagingLease.RetirementAuthority,
                                    using provided: ReaderImportStagingLease? = nil) throws {
     guard record.reprocessOperationID == nil else { return }
@@ -319,22 +323,22 @@ private func retireImportResources(_ record: HostImportRecord,
     try lease.retireOwned(proof, authority: authority)
 }
 
-private func writeRecord(_ record: HostImportRecord) throws {
+func writeRecord(_ record: HostImportRecord) throws {
     try ReaderImportStagingLease.writeDurably(try JSONEncoder().encode(record),
         to: operationsURL.appendingPathComponent(record.id + ".json"))
 }
 
-private func stagingProtections() throws -> [ReaderImportStagingLease.Protection] {
+func stagingProtections() throws -> [ReaderImportStagingLease.Protection] {
     try records(includeCompleted: true).map {
         .init(transactionID: $0.id, stagedName: $0.stagedName, hash: $0.hash)
     }
 }
 
-private func removeRecord(_ id: String) throws {
+func removeRecord(_ id: String) throws {
     try FileManager.default.removeItem(at: operationsURL.appendingPathComponent(id + ".json"))
 }
 
-private func records(includeCompleted: Bool = false) throws -> [HostImportRecord] {
+func records(includeCompleted: Bool = false) throws -> [HostImportRecord] {
     try FileManager.default.contentsOfDirectory(at: operationsURL, includingPropertiesForKeys: nil)
         .filter { $0.pathExtension == "json" }
         .map { try JSONDecoder().decode(HostImportRecord.self, from: Data(contentsOf: $0)) }

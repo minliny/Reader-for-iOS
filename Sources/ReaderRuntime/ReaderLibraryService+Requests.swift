@@ -1,4 +1,8 @@
 import Foundation
+import CryptoKit
+#if canImport(ReaderCoreClient)
+import ReaderCoreClient
+#endif
 
 extension ReaderLibraryService {
 func request(_ method: String, _ params: [String: Any], mutation: Bool = false,
@@ -166,7 +170,7 @@ func request(_ method: String, _ params: [String: Any], mutation: Bool = false,
 
 /// The original read's observer can end before Core's accepted execution
 /// scopes do. This optional observer owns only fresh runtime.status replies.
-private func startSourceExecutionObservation(_ trace: ReaderSearchTraceBinding) {
+func startSourceExecutionObservation(_ trace: ReaderSearchTraceBinding) {
     guard sourceExecutionObservations[trace.requestID] == nil else { return }
     trace.emit(.coreExecutionObservationStarted)
     guard !isClosed, sourceExecutionCloseOwners.isEmpty else {
@@ -189,7 +193,7 @@ private func startSourceExecutionObservation(_ trace: ReaderSearchTraceBinding) 
     sourceExecutionObservations[trace.requestID] = .init(id: id, task: task)
 }
 
-private func observeSourceExecution(_ trace: ReaderSearchTraceBinding, id: UUID, deadline: TimeInterval) async {
+func observeSourceExecution(_ trace: ReaderSearchTraceBinding, id: UUID, deadline: TimeInterval) async {
     var outcome: ReaderSearchTraceEvent.CoreExecutionObservationOutcome = .limited
     var last: ReaderSearchTraceEvent.CoreExecutionSummary?
     defer {
@@ -239,7 +243,7 @@ private func observeSourceExecution(_ trace: ReaderSearchTraceBinding, id: UUID,
 
 /// Queues a consumed original Host envelope before any suspension. The
 /// operation ID is deduplicated within this exact request/owner lifetime.
-private func queuePendingHostRequest(_ event: ReaderCoreEvent, requestID: UInt64) {
+func queuePendingHostRequest(_ event: ReaderCoreEvent, requestID: UInt64) {
     guard var pending = unresolvedWrites[requestID], pending.terminal == nil else { return }
     guard event.requestId == requestID else {
         pending.uncertainHostRequests.append(event)
@@ -253,7 +257,7 @@ private func queuePendingHostRequest(_ event: ReaderCoreEvent, requestID: UInt64
     invalidateDownloadStatus(pending.downloadStatusIdentity, phase: .hostRequest)
 }
 
-private func handleQueuedMutationHostRequest(requestID: UInt64, late: Bool) async throws -> Bool {
+func handleQueuedMutationHostRequest(requestID: UInt64, late: Bool) async throws -> Bool {
     guard var pending = unresolvedWrites[requestID], !pending.queuedHostRequests.isEmpty else { return false }
     // A test client or missing capability does not authorize consuming and
     // losing the envelope. Keep it available to its original owner.
@@ -282,7 +286,7 @@ private func handleQueuedMutationHostRequest(requestID: UInt64, late: Bool) asyn
     return true
 }
 
-private func startPendingHostPump(requestID: UInt64) {
+func startPendingHostPump(requestID: UInt64) {
     guard !isClosed, !activeRequests.contains(requestID), pendingHostPumps[requestID] == nil,
           unresolvedWrites[requestID]?.terminal == nil, unresolvedWrites[requestID] != nil,
           hostTransport != nil, client is ReaderCoreClient else { return }
@@ -295,7 +299,7 @@ private func startPendingHostPump(requestID: UInt64) {
     }
 }
 
-private func pumpPendingHostRequests(requestID: UInt64) async {
+func pumpPendingHostRequests(requestID: UInt64) async {
     defer {
         activeRequests.remove(requestID)
         pendingHostPumps[requestID] = nil

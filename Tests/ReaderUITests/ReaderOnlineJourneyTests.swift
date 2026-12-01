@@ -280,6 +280,6 @@ final class ReaderOnlineJourneyTests: XCTestCase {
     /// enabled sources and the real keyword come from the existing saved
 }
 
-private extension Array {
+extension Array {
     var sourceToolsOnly: Element? { count == 1 ? first : nil }
 }
