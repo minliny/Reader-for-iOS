@@ -2,6 +2,9 @@ import Foundation
 
 /// One operation's native cookie store. URLSession/WebKit may change this
 /// candidate, but readers cannot observe it until the durable commit succeeds.
+/// `@unchecked Sendable` invariant: `state` and explicit cookie mutations/snapshots
+/// synchronize through `lock`; `jar` is handed to at most one in-flight URLSession
+/// before `complete()` reads `snapshotCookies()` under `lock`.
 final class ReaderSourceCookieOperation: @unchecked Sendable {
     let sourceID: String
     let originalCookies: [HTTPCookie]
@@ -16,9 +19,15 @@ final class ReaderSourceCookieOperation: @unchecked Sendable {
         self.jar = ReaderSourceCookieStore.makeJar(cookies)
     }
 
+    fileprivate func snapshotCookies() -> [HTTPCookie] {
+        lock.withLock { jar.cookies ?? [] }
+    }
+
     func replaceCookies(_ cookies: [HTTPCookie]) {
-        for cookie in jar.cookies ?? [] { jar.deleteCookie(cookie) }
-        for cookie in cookies { jar.setCookie(cookie) }
+        lock.withLock {
+            for cookie in jar.cookies ?? [] { jar.deleteCookie(cookie) }
+            for cookie in cookies { jar.setCookie(cookie) }
+        }
     }
 
     /// `cookie.set` omits HttpOnly when it only intends to change a value.
@@ -26,21 +35,23 @@ final class ReaderSourceCookieOperation: @unchecked Sendable {
     /// Foundation can silently reject a non-HTTP overwrite of an HttpOnly
     /// cookie, so only acknowledge the write after observing the native result.
     func storeCookie(_ requested: HTTPCookie, preservingHTTPOnly: Bool) -> Bool {
-        var cookie = requested
-        let existing = (jar.cookies ?? []).first { ReaderSourceCookieStore.identity($0) == ReaderSourceCookieStore.identity(cookie) }
-        if preservingHTTPOnly, existing?.isHTTPOnly == true, !cookie.isHTTPOnly {
-            guard var properties = cookie.properties else { return false }
-            properties[HTTPCookiePropertyKey("HttpOnly")] = "TRUE"
-            guard let protected = HTTPCookie(properties: properties) else { return false }
-            cookie = protected
+        lock.withLock {
+            var cookie = requested
+            let existing = (jar.cookies ?? []).first { ReaderSourceCookieStore.identity($0) == ReaderSourceCookieStore.identity(cookie) }
+            if preservingHTTPOnly, existing?.isHTTPOnly == true, !cookie.isHTTPOnly {
+                guard var properties = cookie.properties else { return false }
+                properties[HTTPCookiePropertyKey("HttpOnly")] = "TRUE"
+                guard let protected = HTTPCookie(properties: properties) else { return false }
+                cookie = protected
+            }
+            jar.setCookie(cookie)
+            let stored = (jar.cookies ?? []).first { ReaderSourceCookieStore.identity($0) == ReaderSourceCookieStore.identity(cookie) }
+            if let expiry = cookie.expiresDate, expiry <= Date() { return stored == nil }
+            guard let stored else { return false }
+            return stored.value == cookie.value && stored.isSecure == cookie.isSecure && stored.isHTTPOnly == cookie.isHTTPOnly
+                && stored.expiresDate == cookie.expiresDate
+                && (stored.properties?[HTTPCookiePropertyKey("SameSite")] as? String) == (cookie.properties?[HTTPCookiePropertyKey("SameSite")] as? String)
         }
-        jar.setCookie(cookie)
-        let stored = (jar.cookies ?? []).first { ReaderSourceCookieStore.identity($0) == ReaderSourceCookieStore.identity(cookie) }
-        if let expiry = cookie.expiresDate, expiry <= Date() { return stored == nil }
-        guard let stored else { return false }
-        return stored.value == cookie.value && stored.isSecure == cookie.isSecure && stored.isHTTPOnly == cookie.isHTTPOnly
-            && stored.expiresDate == cookie.expiresDate
-            && (stored.properties?[HTTPCookiePropertyKey("SameSite")] as? String) == (cookie.properties?[HTTPCookiePropertyKey("SameSite")] as? String)
     }
 
     func cancel() { lock.withLock { if state == .pending { state = .cancelled } } }
@@ -139,7 +150,7 @@ final class ReaderSourceCookieStore: @unchecked Sendable {
             defer { operation.finish() }
             let current = try canonicalJar(sourceID: operation.sourceID)
             let candidate = Self.makeJar(current.cookies ?? [])
-            Self.mergeCookieChanges(original: operation.originalCookies, updated: operation.jar.cookies ?? [], into: candidate)
+            Self.mergeCookieChanges(original: operation.originalCookies, updated: operation.snapshotCookies(), into: candidate)
             let cookies = candidate.cookies ?? []
             if Self.equalCookies(current.cookies ?? [], cookies) { return }
             try save(operation.sourceID, cookies)

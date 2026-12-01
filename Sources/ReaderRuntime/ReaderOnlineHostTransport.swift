@@ -342,6 +342,10 @@ final class ReaderIOSHostTransport: ReaderCoreHostTransport, @unchecked Sendable
 struct ReaderHostFailure: Error { let code: String; let message: String; init(_ code: String, _ message: String) { self.code = code; self.message = message } }
 private struct ReaderHostRequestBox: @unchecked Sendable { let request: ReaderCoreHostRequest }
 
+/// `@unchecked Sendable` invariant: all mutable transfer state (`task`, `stopped`,
+/// `bytes`, `response`, `failure`, `redirects`, `currentHop`, `traceTasks`) is guarded
+/// by `lock`. Non-reentrant `lock` is never held across external callbacks (`cancelTask`,
+/// `searchTrace`, `completionHandler`, or semaphore signals).
 private final class ReaderHTTPJob: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private let params: [String: Any]
     private let jar: HTTPCookieStorage
@@ -400,7 +404,9 @@ private final class ReaderHTTPJob: NSObject, URLSessionDataDelegate, @unchecked 
             lock.lock(); let cancelled = stopped; lock.unlock()
             if cancelled { throw URLError(.cancelled) }
             if Date() >= deadline { throw URLError(.timedOut) }
-            bytes = Data(); response = nil; failure = nil; redirects = []
+            lock.withLock {
+                bytes = Data(); response = nil; failure = nil; redirects = []; currentHop = nil
+            }
             var request = URLRequest(url: self.url, timeoutInterval: deadline.timeIntervalSinceNow)
             request.httpMethod = params["method"] as? String ?? "GET"
             request.allHTTPHeaderFields = params["headers"] as? [String: String] ?? [:]
@@ -440,7 +446,7 @@ private final class ReaderHTTPJob: NSObject, URLSessionDataDelegate, @unchecked 
                 let merged = ReaderCoreHttpPolicy.mergeCookieHeader(explicitCookie: request.value(forHTTPHeaderField: "Cookie") ?? "", jarCookie: fromJar)
                 if !merged.isEmpty { request.setValue(merged, forHTTPHeaderField: "Cookie") }
             }
-            currentHop = request
+            lock.withLock { currentHop = request }
             let config = URLSessionConfiguration.ephemeral
             config.httpCookieStorage = jar; config.httpShouldSetCookies = request.httpShouldHandleCookies
             config.timeoutIntervalForResource = max(0.1, deadline.timeIntervalSinceNow)
@@ -463,15 +469,16 @@ private final class ReaderHTTPJob: NSObject, URLSessionDataDelegate, @unchecked 
                 cancelTask(active, outcome: .timedOut); session.invalidateAndCancel(); throw URLError(.timedOut)
             }
             session.finishTasksAndInvalidate()
-            if let error = failure {
+            let outcome = lock.withLock { (failure: failure, response: response, bytes: bytes, redirects: redirects) }
+            if let error = outcome.failure {
                 guard attempt < attempts, Self.failurePolicy(error).retryable else { throw error }
                 let delay = ReaderCoreHttpPolicy.retryBackoffMillis(baseMillis: max(0, min(retry["backoffMillis"] as? Int ?? 150, 2000)), attempt: attempt, maxMillis: 2000, remainingMillis: max(0, Int(deadline.timeIntervalSinceNow * 1000)))
                 if delay > 0, cancellationSignal.wait(timeout: .now() + Double(delay) / 1000) == .success { throw URLError(.cancelled) }
                 continue
             }
-            guard let response else { throw URLError(.badServerResponse) }
+            guard let response = outcome.response else { throw URLError(.badServerResponse) }
             let headers = response.allHeaderFields.reduce(into: [String: String]()) { $0[String(describing: $1.key)] = String(describing: $1.value) }
-            if binary { return ["status": response.statusCode, "headers": headers, "bodyBytes": bytes, "finalUrl": response.url?.absoluteString ?? request.url!.absoluteString] }
+            if binary { return ["status": response.statusCode, "headers": headers, "bodyBytes": outcome.bytes, "finalUrl": response.url?.absoluteString ?? request.url!.absoluteString] }
             let contentType = response.value(forHTTPHeaderField: "Content-Type")
             let charset = (contentType?.lowercased().contains("charset") ?? false)
                 ? ReaderCoreHttpPolicy.responseCharset(contentType: contentType)
@@ -479,14 +486,14 @@ private final class ReaderHTTPJob: NSObject, URLSessionDataDelegate, @unchecked 
             let mime = response.mimeType?.lowercased() ?? ""
             let isBinary = mime.hasPrefix("image/") || mime.hasPrefix("audio/") || mime.hasPrefix("video/") || ["application/octet-stream", "application/zip", "application/pdf"].contains(mime)
             if isBinary {
-                var result: [String: Any] = ["status": response.statusCode, "headers": headers, "body": "", "bodyBase64": bytes.base64EncodedString(), "finalUrl": response.url?.absoluteString ?? request.url!.absoluteString]
+                var result: [String: Any] = ["status": response.statusCode, "headers": headers, "body": "", "bodyBase64": outcome.bytes.base64EncodedString(), "finalUrl": response.url?.absoluteString ?? request.url!.absoluteString]
                 if let session = params["session"] { result["session"] = session }
-                if !redirects.isEmpty { result["redirects"] = redirects }
+                if !outcome.redirects.isEmpty { result["redirects"] = outcome.redirects }
                 return result
             }
-            let body = try ReaderCoreHttpPolicy.decode(bytes: bytes, charset: charset)
+            let body = try ReaderCoreHttpPolicy.decode(bytes: outcome.bytes, charset: charset)
             var result: [String: Any] = ["status": response.statusCode, "headers": headers, "body": body, "charsetHint": charset, "finalUrl": response.url?.absoluteString ?? request.url!.absoluteString]
-            if !redirects.isEmpty { result["redirects"] = redirects }
+            if !outcome.redirects.isEmpty { result["redirects"] = outcome.redirects }
             if let session = params["session"] { result["session"] = session }
             return result
         }
@@ -516,23 +523,43 @@ private final class ReaderHTTPJob: NSObject, URLSessionDataDelegate, @unchecked 
         }
     }
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
-        guard let http = response as? HTTPURLResponse, response.expectedContentLength <= Int64(limit) else { failure = ReaderHostFailure("RESOURCE_EXHAUSTED", "来源响应超过大小限制"); completionHandler(.cancel); return }
-        self.response = http; completionHandler(.allow)
+        let accepted = lock.withLock {
+            guard let http = response as? HTTPURLResponse, response.expectedContentLength <= Int64(limit) else {
+                failure = ReaderHostFailure("RESOURCE_EXHAUSTED", "来源响应超过大小限制")
+                return false
+            }
+            self.response = http
+            return true
+        }
+        guard accepted else { completionHandler(.cancel); return }
+        completionHandler(.allow)
     }
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-        guard bytes.count <= limit - data.count else { failure = ReaderHostFailure("RESOURCE_EXHAUSTED", "来源响应超过大小限制"); cancelTask(dataTask, outcome: .failed); return }
-        bytes.append(data)
+        let accepted = lock.withLock {
+            guard bytes.count <= limit - data.count else {
+                failure = ReaderHostFailure("RESOURCE_EXHAUSTED", "来源响应超过大小限制")
+                return false
+            }
+            bytes.append(data)
+            return true
+        }
+        guard accepted else { cancelTask(dataTask, outcome: .failed); return }
     }
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        if failure == nil { failure = error }
-        let attempt: UInt8? = lock.withLock {
+        let (attempt, resolvedFailure, byteCount): (UInt8?, Error?, Int) = lock.withLock {
+            if failure == nil { failure = error }
             let key = ObjectIdentifier(task)
-            guard var trace = traceTasks[key] else { return nil }
-            trace.completionSeen = true; traceTasks[key] = trace
-            return trace.attempt
+            let attempt: UInt8?
+            if var trace = traceTasks[key] {
+                trace.completionSeen = true; traceTasks[key] = trace
+                attempt = trace.attempt
+            } else {
+                attempt = nil
+            }
+            return (attempt, failure, bytes.count)
         }
-        searchTrace?.emit(.httpTaskCompleted, outcome: failure.map { .failure($0) } ?? .succeeded,
-            transportAttempt: attempt, taskIdentifier: task.taskIdentifier, count: bytes.count,
+        searchTrace?.emit(.httpTaskCompleted, outcome: resolvedFailure.map { .failure($0) } ?? .succeeded,
+            transportAttempt: attempt, taskIdentifier: task.taskIdentifier, count: byteCount,
             httpStatus: (task.response as? HTTPURLResponse)?.statusCode)
         done.signal()
     }
@@ -579,17 +606,20 @@ private final class ReaderHTTPJob: NSObject, URLSessionDataDelegate, @unchecked 
         }
     }
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
-        guard ReaderCoreHttpPolicy.allowNextRedirect(followRedirects: params["followRedirects"] as? Bool ?? true, maxRedirects: min(params["maxRedirects"] as? Int ?? 10, 20), observedHops: redirects.count), let from = response.url, let to = request.url, ["http", "https"].contains(to.scheme?.lowercased() ?? "") else { completionHandler(nil); return }
+        let (hopCount, recordedHop) = lock.withLock { (redirects.count, currentHop) }
+        guard ReaderCoreHttpPolicy.allowNextRedirect(followRedirects: params["followRedirects"] as? Bool ?? true, maxRedirects: min(params["maxRedirects"] as? Int ?? 10, 20), observedHops: hopCount), let from = response.url, let to = request.url, ["http", "https"].contains(to.scheme?.lowercased() ?? "") else { completionHandler(nil); return }
         let sameOrigin = from.scheme == to.scheme && from.host == to.host && from.port == to.port
         var next = request
         next.allHTTPHeaderFields = ReaderCoreHttpPolicy.redirectHeaders(request.allHTTPHeaderFields ?? [:], sameOrigin: sameOrigin)
-        let previous = currentHop ?? task.currentRequest ?? task.originalRequest
+        let previous = recordedHop ?? task.currentRequest ?? task.originalRequest
         let decision = ReaderCoreHttpPolicy.redirectMethod(status: response.statusCode, method: previous?.httpMethod ?? "GET", hasBody: previous?.httpBody != nil)
         next.httpMethod = decision.method
         if decision.keepBody { next.httpBody = previous?.httpBody }
         else { next.httpBody = nil; next.setValue(nil, forHTTPHeaderField: "Content-Type"); next.setValue(nil, forHTTPHeaderField: "Content-Length") }
-        currentHop = next
-        redirects.append(["status": response.statusCode, "fromUrl": from.absoluteString, "toUrl": to.absoluteString])
+        lock.withLock {
+            currentHop = next
+            redirects.append(["status": response.statusCode, "fromUrl": from.absoluteString, "toUrl": to.absoluteString])
+        }
         completionHandler(next)
     }
 }

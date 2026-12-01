@@ -1,6 +1,7 @@
 import SwiftUI
 import Foundation
 import Combine
+import OSLog
 
 struct ReaderSubscriptionDraft: Codable, Equatable {
     var isPresent = false
@@ -141,10 +142,20 @@ final class ReaderRuleSubscriptionPanelModel: ObservableObject {
             defaults.removeObject(forKey: Self.draftIdentityKey)
             if !draft.isPresent {
                 defaults.removeObject(forKey: Self.draftKey)
-            } else if let data = try? Self.encodeDraft(draft, revision: draftRevision) {
-                defaults.set(data, forKey: Self.draftKey)
-                let identity = ReaderSubscriptionDraftIdentity(revision: draftRevision, draft: draft)
-                if let record = try? JSONEncoder().encode(identity) { defaults.set(record, forKey: Self.draftIdentityKey) }
+            } else {
+                do {
+                    let data = try Self.encodeDraft(draft, revision: draftRevision)
+                    defaults.set(data, forKey: Self.draftKey)
+                    let identity = ReaderSubscriptionDraftIdentity(revision: draftRevision, draft: draft)
+                    do {
+                        let record = try JSONEncoder().encode(identity)
+                        defaults.set(record, forKey: Self.draftIdentityKey)
+                    } catch {
+                        Self.logger.warning("Failed to encode subscription draft identity: \(error.localizedDescription, privacy: .public)")
+                    }
+                } catch {
+                    Self.logger.warning("Failed to encode subscription draft: \(error.localizedDescription, privacy: .public)")
+                }
             }
         }
     }
@@ -152,6 +163,7 @@ final class ReaderRuleSubscriptionPanelModel: ObservableObject {
     let actions = ReaderLibraryActionOwner()
     private let service: any ReaderRuleSubscriptionServing
     private let defaults: UserDefaults
+    private static let logger = Logger(subsystem: "io.reader.minliny", category: "reader-rule-subscriptions")
     private static let draftKey = "reader.ruleSubscriptions.draft.v1"
     private static let draftIdentityKey = "reader.ruleSubscriptions.draftIdentity.v1"
     private static let intentKey = "reader.ruleSubscriptions.intent.v1"
