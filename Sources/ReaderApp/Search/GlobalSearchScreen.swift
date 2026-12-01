@@ -47,21 +47,26 @@ struct GlobalSearchScreen: View {
     }
 
     var body: some View {
-        GlobalSearchContent(query: $query, history: history, rows: displayRows,
-                            busy: search.inFlight, stopped: stopped, hasSearched: settled,
-                            failed: failed, onSearch: { begin($0, retry: false) },
-                            onStop: stop, onRetry: { if let searched { begin(searched, retry: true) } },
-                            onOpen: { destination = $0 }, network: session.sources.network)
+        GlobalSearchContent(
+            query: $query,
+            history: history,
+            rows: displayRows,
+            busy: search.inFlight,
+            stopped: stopped,
+            hasSearched: settled,
+            failed: failed,
+            onSearch: { begin($0, retry: false) },
+            onStop: stop,
+            onRetry: { if let searched { begin(searched, retry: true) } },
+            onOpen: { destination = $0 },
+            network: session.sources.network,
+            toast: phase == .active && destination == nil ? toast.message : nil
+        )
             .navigationTitle("全局搜索")
             .navigationBarTitleDisplayMode(.inline)
             .readerNavigationBar()
             .navigationDestination(item: $destination) { book in
                 OnlineBookDetailScreen(reference: book, session: session, files: files, refreshShelf: refreshShelf)
-            }
-            .overlay(alignment: .bottom) {
-                if let message = toast.message, phase == .active, destination == nil {
-                    TransientToast(message: message).padding(CGFloat(ReaderDesignMetrics.spaceMedium))
-                }
             }
             .task {
                 await loadHistory()

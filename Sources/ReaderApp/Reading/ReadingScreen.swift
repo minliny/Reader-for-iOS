@@ -18,6 +18,7 @@ struct ReadingScreen: View {
     @State private var speech = ReadingSpeechInteraction()
     @State var sheet: Sheet?
     @State private var shareItem: ReaderShareSheetItem?
+    @State private var showingOnlineTools = false
     @State var onlineRecovery = OnlineReaderRecovery()
     @State var failedChapter: FailedOnlineChapter?
     @AppStorage("reader.paper") private var paper = ReaderPaper.all[0].id
@@ -69,9 +70,6 @@ struct ReadingScreen: View {
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbarColorScheme(preferences.paper.systemStatusBarScheme, for: .navigationBar)
         .toolbar {
-            if onlineContext != nil {
-                ToolbarItem(placement: .topBarTrailing) { onlineToolsMenu }
-            }
             ToolbarItem(placement: .topBarTrailing) { shareMenu }
         }
         .sheet(item: $sheet) { sheet in
@@ -105,6 +103,34 @@ struct ReadingScreen: View {
         }
         .sheet(item: $shareItem) { item in
             ReaderSystemShareSheet(file: item.file)
+        }
+        .confirmationDialog("在线阅读操作", isPresented: $showingOnlineTools, titleVisibility: .visible) {
+            Button("刷新正文", systemImage: ReaderIconRegistry.refresh.systemName ?? "arrow.clockwise") {
+                Task {
+                    await sampleSurface()
+                    if await model.refreshOnlineChapter() {
+                        model.feedback("正文已刷新", key: "online-body-refreshed")
+                    } else if model.chapter != nil {
+                        model.feedback("正文刷新失败，已保留当前内容和位置", key: "online-body-refresh-failed")
+                    }
+                }
+            }
+            .disabled(model.chapter == nil || failedChapter != nil)
+            .accessibilityIdentifier("m2-reader-refresh-body")
+            Button("在线目录", systemImage: ReaderIconRegistry.directory.systemName ?? "list.bullet") {
+                sheet = .directory
+            }
+            .accessibilityIdentifier("m2-reader-directory")
+            Button("换源") {
+                guard onlineRecovery.operation == nil else { return }
+                sheet = .sourceSwitch
+            }
+            .disabled(model.chapter == nil || onlineRecovery.operation != nil || failedChapter != nil)
+            .accessibilityIdentifier("m2-reader-switch")
+            Button("下载", systemImage: ReaderIconRegistry.download.systemName ?? "arrow.down.to.line") {
+                sheet = .downloads
+            }
+            .accessibilityIdentifier("m2-reader-downloads")
         }
         .task {
             if let onlineContext {
@@ -181,7 +207,7 @@ struct ReadingScreen: View {
             speechAvailable: model.canStartSpeech,
             sourceEnabled: onlineContext != nil,
             hasChapter: model.chapter != nil,
-            onlineToolsSourceName: nil,
+            onlineToolsSourceName: onlineContext == nil ? nil : model.onlineBook?.displaySource,
             page: model.pageState,
             toast: phase == .active && sheet == nil ? model.toast.message : nil,
             recovery: recovery,
@@ -231,7 +257,11 @@ struct ReadingScreen: View {
         case .source:
             if onlineContext != nil { sheet = .sourceSwitch }
         case .more:
-            sheet = .directory
+            if onlineContext != nil {
+                showingOnlineTools = true
+            } else {
+                sheet = .directory
+            }
         case .control(let action):
             act(action)
         case .retry(let generation):

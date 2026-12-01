@@ -30,15 +30,29 @@ struct OnlineBookDetailScreen: View {
 
     private var online: OnlineReadingCoordinator { .init(runtime: session.sources.runtime) }
 
+    private var uiState: ReaderUiState {
+        let showsToast = toast.message != nil && phase == .active && route == nil && !directory
+        return ReaderUiState(page: model.state, overlay: showsToast ? .passive : .hidden,
+                             isBusy: model.book == nil && model.state == .loading)
+    }
+
     var body: some View {
-        detailBody
+        ReaderPageScaffold("", overlayState: uiState.overlay) {
+            detailBody
+        } boundedOverlay: {
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                if let message = toast.message, phase == .active, route == nil, !directory {
+                    TransientToast(message: message).padding(CGFloat(ReaderDesignMetrics.spaceMedium))
+                }
+            }
+        }
             .navigationTitle("书籍详情")
             .navigationBarTitleDisplayMode(.inline)
             .readerNavigationBar()
             .navigationDestination(item: $route) { target in routeBody(target) }
             .sheet(isPresented: $directory) { directoryBody }
             .task { await load() }
-            .overlay(alignment: .bottom) { feedbackBody }
             .readerConfirmation($confirmation, onConfirm: removeConfirmed)
     }
 
@@ -84,12 +98,6 @@ struct OnlineBookDetailScreen: View {
             OnlineDirectorySheet(book: book, online: online, selected: model.shelfBook?.currentChapterIndex,
                 refresh: { await model.loadDirectory(online: online) },
                 onSelect: { target, _, _ in try await openDirectoryTarget(target) })
-        }
-    }
-
-    @ViewBuilder private var feedbackBody: some View {
-        if let message = toast.message, phase == .active, route == nil, !directory {
-            TransientToast(message: message).padding(CGFloat(ReaderDesignMetrics.spaceMedium))
         }
     }
 

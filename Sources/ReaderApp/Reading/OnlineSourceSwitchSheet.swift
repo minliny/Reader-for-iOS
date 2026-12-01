@@ -25,29 +25,49 @@ struct OnlineSourceSwitchSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
-            SourceSwitchContent(title: book.title, currentSource: book.displaySource, rows: candidates, busy: busy || writing,
-                hasLoaded: hasLoaded, failed: didFail, onRefresh: { Task { await reload() } }, onChoose: choose)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("关闭") { dismiss() }.disabled(writing)
-                    }
-                }
-                .navigationBarTitleDisplayMode(.inline)
-                .readerNavigationBar()
-                .overlay(alignment: .bottom) {
-                    if let message = toast.message, phase == .active {
-                        TransientToast(message: message).padding(CGFloat(ReaderDesignMetrics.spaceMedium))
-                    }
-                }
-                .task { await reload() }
-                .onDisappear {
-                    generation += 1
-                    toast.dismiss()
-                }
-        }
-        .presentationCornerRadius(CGFloat(ReaderDesignMetrics.sourceSwitchDrawerRadius))
+        OnlineSourceSwitchPage(state: uiState, send: handle)
         .interactiveDismissDisabled(writing)
+        .task { await reload() }
+        .onDisappear {
+            generation += 1
+            toast.dismiss()
+        }
+    }
+
+    private var uiState: OnlineSourceSwitchPageUiState {
+        OnlineSourceSwitchPageUiState(
+            title: book.title,
+            currentSource: book.displaySource,
+            rows: candidates.map {
+                SourceSwitchRowUiState(
+                    sourceId: $0.book.sourceId,
+                    bookId: $0.book.bookId,
+                    title: $0.book.title,
+                    author: $0.book.author,
+                    sourceName: $0.book.displaySource,
+                    responseMillis: $0.responseMillis
+                )
+            },
+            busy: busy || writing,
+            hasLoaded: hasLoaded,
+            failed: didFail,
+            toast: phase == .active ? toast.message : nil
+        )
+    }
+
+    private func handle(_ intent: OnlineSourceSwitchPageIntent) {
+        switch intent {
+        case .refresh:
+            Task { await reload() }
+        case .choose(let id):
+            if let candidate = candidates.first(where: {
+                $0.book.sourceId == id.sourceId && $0.book.bookId == id.bookId
+            }) {
+                choose(candidate)
+            }
+        case .close:
+            if !writing { dismiss() }
+        }
     }
 
     private func reload() async {

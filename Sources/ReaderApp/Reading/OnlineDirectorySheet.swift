@@ -22,40 +22,58 @@ struct OnlineDirectorySheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if nodes.isEmpty {
-                    PageState(state: state) { expected in
-                        guard expected == generation else { return }
-                        Task { await reload(force: true) }
-                    }
-                } else {
-                    content
-                }
-            }
-            .background(theme.background)
-            .navigationTitle("目录")
-            .navigationBarTitleDisplayMode(.inline)
-            .readerNavigationBar()
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() } }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { Task { await reload(force: true) } } label: { ReaderIcon(ReaderIconRegistry.refresh) }
-                        .accessibilityLabel("刷新在线目录")
-                        .accessibilityIdentifier("m2-directory-refresh")
-                        .disabled(busy)
-                }
-            }
-            .overlay(alignment: .bottom) {
-                if let message = toast.message, phase == .active {
-                    TransientToast(message: message).padding(CGFloat(ReaderDesignMetrics.spaceMedium))
-                }
-            }
+        OnlineDirectoryPage(state: uiState, send: handle)
             .task { await reload(force: false, allowFirstFetch: true) }
             .onDisappear {
                 generation += 1
                 toast.dismiss()
             }
+    }
+
+    private var uiState: OnlineDirectoryPageUiState {
+        OnlineDirectoryPageUiState(
+            nodes: nodes.map {
+                OnlineDirectoryNodeUiState(
+                    nodeId: $0.nodeId,
+                    title: $0.title,
+                    displayTitle: $0.displayTitle,
+                    depth: $0.depth,
+                    kind: uiKind($0.kind),
+                    expanded: $0.expanded,
+                    chapterIndex: $0.chapterIndex
+                )
+            },
+            selected: selected,
+            page: state,
+            busy: busy,
+            hasMore: nextOffset != nil,
+            toast: phase == .active ? toast.message : nil
+        )
+    }
+
+    private func handle(_ intent: OnlineDirectoryPageIntent) {
+        switch intent {
+        case .retry(let expected):
+            guard expected == generation else { return }
+            Task { await reload(force: true) }
+        case .refresh:
+            Task { await reload(force: true) }
+        case .loadMore:
+            Task { await loadMore() }
+        case .act(let nodeId):
+            if let node = nodes.first(where: { $0.nodeId == nodeId }) {
+                act(node)
+            }
+        case .close:
+            dismiss()
+        }
+    }
+
+    private func uiKind(_ kind: M2DirectoryViewNodeV2Kind) -> OnlineDirectoryNodeKindUiState {
+        switch kind {
+        case .group: .group
+        case .target: .target
+        case .disabled: .disabled
         }
     }
 

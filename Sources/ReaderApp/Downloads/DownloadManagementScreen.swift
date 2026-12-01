@@ -19,12 +19,25 @@ struct DownloadManagementScreen: View {
     private var coordinator: DownloadCoordinator { session.downloads }
 
     var body: some View {
-        DownloadManagementContent(books: model.books, storage: model.storage, stage: model.state,
-            expandedByDefault: book != nil, onStart: start, onControl: control,
-            onStorageCleanup: confirmCleanup, onPrepare: prepareAction, onRetry: { expected in
+        DownloadManagementContent(
+            books: model.books,
+            storage: model.storage,
+            stage: model.state,
+            expandedByDefault: book != nil,
+            onStart: start,
+            onControl: control,
+            onStorageCleanup: confirmCleanup,
+            onPrepare: prepareAction,
+            onRetry: { expected in
                 guard expected == model.generation else { return }
                 Task { await load(includeCatalogue: true, explicit: true) }
-            }, network: session.sources.network)
+            },
+            network: session.sources.network,
+            recovery: pageRecovery,
+            toast: phase == .active && scopedBook == nil ? toast.message : nil,
+            onRecovery: recover,
+            foregroundOccupied: scopedBook != nil || confirmation != nil
+        )
         .navigationTitle("下载管理")
         .navigationBarTitleDisplayMode(.inline)
         .readerNavigationBar()
@@ -53,24 +66,6 @@ struct DownloadManagementScreen: View {
                 .accessibilityIdentifier("m2-download-refresh")
             }
         }
-        .overlay(alignment: .top) {
-            if let pending = model.recovery.first {
-                RecoveryNotice(title: "下载任务待核对", message: "按原操作核对《\(pending.title)》的下载结果。",
-                    generation: model.recoveryGeneration,
-                    action: ReaderRecoveryAction(title: "核对原任务", generation: model.recoveryGeneration),
-                    availability: confirmation == nil && scopedBook == nil) { expected, action in
-                        guard expected == action, expected == model.recoveryGeneration,
-                              isFrontmost, phase == .active else { return }
-                        Task { await recover(pending) }
-                    }
-                    .padding(CGFloat(ReaderDesignMetrics.spaceSmall))
-            }
-        }
-        .overlay(alignment: .bottom) {
-            if let message = toast.message, phase == .active, scopedBook == nil {
-                TransientToast(message: message).padding(CGFloat(ReaderDesignMetrics.spaceMedium))
-            }
-        }
         .onAppear { isFrontmost = true }
         .onDisappear {
             isFrontmost = false
@@ -94,6 +89,30 @@ struct DownloadManagementScreen: View {
             guard expected == confirmGeneration, isFrontmost, phase == .active else { return }
             Task { await cleanup() }
         }
+    }
+
+    private var pageRecovery: DownloadPageRecoveryUiState? {
+        guard phase == .active, let pending = model.recovery.first else { return nil }
+        return DownloadPageRecoveryUiState(
+            title: "下载任务待核对",
+            message: "按原操作核对《\(pending.title)》的下载结果。",
+            generation: model.recoveryGeneration,
+            action: ReaderRecoveryAction(
+                title: "核对原任务",
+                generation: model.recoveryGeneration
+            ),
+            availability: confirmation == nil && scopedBook == nil
+        )
+    }
+
+    private func recover(generation: Int, action: Int) {
+        guard generation == action,
+              generation == model.recoveryGeneration,
+              isFrontmost,
+              phase == .active,
+              let pending = model.recovery.first
+        else { return }
+        Task { await recover(pending) }
     }
 
     private var prepareAction: ((OnlineBookReference) -> Void)? {

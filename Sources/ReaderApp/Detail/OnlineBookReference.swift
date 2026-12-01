@@ -104,13 +104,7 @@ struct OnlineBookCover: View {
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
-                VStack(alignment: .leading, spacing: CGFloat(ReaderDesignMetrics.rowBlockSpacing)) {
-                    ReaderIcon(ReaderIconRegistry.shelf).foregroundStyle(theme.accent)
-                    Text(book.title).readerTypography(ReaderDesignMetrics.shelfAuthor, relativeTo: .caption)
-                        .lineLimit(3)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(CGFloat(ReaderDesignMetrics.spaceExtraSmall))
+                ReaderNoCover(title: book.title)
             }
         }
         .frame(width: width, height: height)
