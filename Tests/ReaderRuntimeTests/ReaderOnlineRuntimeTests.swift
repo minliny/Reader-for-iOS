@@ -532,6 +532,27 @@ final class ReaderOnlineRuntimeTests: XCTestCase {
         }
     }
 
+    func testInvalidHostHTTPURLReturnsInvalidParamsWithoutCrashing() throws {
+        let transport = ReaderIOSHostTransport(namespace: "invalid-url:" + UUID().uuidString)
+        let invalidPayloads: [[String: Any]] = [
+            [:],
+            ["url": 123],
+            ["url": ""],
+            ["url": "not a valid url with spaces"],
+            ["url": "ftp://example.com/book.txt"],
+        ]
+        for payload in invalidPayloads {
+            let request = ReaderCoreHostRequest(operationId: 1, capability: "http.execute", rawParams: payload)
+            XCTAssertThrowsError(try transport.perform(request)) { error in
+                guard let failure = error as? ReaderHostFailure else {
+                    XCTFail("Expected ReaderHostFailure, got \(error)")
+                    return
+                }
+                XCTAssertEqual(failure.code, "INVALID_PARAMS")
+            }
+        }
+    }
+
     /// Real original source bytes exercise the Host DTO/finite receipt boundary.
     /// This method provides preview bytes explicitly and does not claim that a
     /// subscription URL was fetched or that an OS background task executed.

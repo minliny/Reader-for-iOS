@@ -358,6 +358,7 @@ private final class ReaderHTTPJob: NSObject, URLSessionDataDelegate, @unchecked 
     private let limit: Int
     private let binary: Bool
     private let searchTrace: ReaderSearchTraceBinding?
+    private let url: URL
     // Observation only. URLSession may deliver metrics before or after the
     // completion callback; retain the task identity until its session ends.
     private struct TraceTask {
@@ -374,6 +375,7 @@ private final class ReaderHTTPJob: NSObject, URLSessionDataDelegate, @unchecked 
         self.searchTrace = searchTrace
         self.binary = binary; self.limit = (binary ? 8 : 32) * 1024 * 1024
         guard let url = (params["url"] as? String).flatMap(URL.init(string:)), ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { throw ReaderHostFailure("INVALID_PARAMS", "仅支持 HTTP/HTTPS 来源地址") }
+        self.url = url
     }
     func cancel() {
         lock.lock(); stopped = true; let active = task; lock.unlock()
@@ -399,7 +401,7 @@ private final class ReaderHTTPJob: NSObject, URLSessionDataDelegate, @unchecked 
             if cancelled { throw URLError(.cancelled) }
             if Date() >= deadline { throw URLError(.timedOut) }
             bytes = Data(); response = nil; failure = nil; redirects = []
-            var request = URLRequest(url: URL(string: params["url"] as! String)!, timeoutInterval: deadline.timeIntervalSinceNow)
+            var request = URLRequest(url: self.url, timeoutInterval: deadline.timeIntervalSinceNow)
             request.httpMethod = params["method"] as? String ?? "GET"
             request.allHTTPHeaderFields = params["headers"] as? [String: String] ?? [:]
             request.httpShouldHandleCookies = params["usePlatformCookieJar"] as? Bool ?? true
