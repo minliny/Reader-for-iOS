@@ -1,4 +1,38 @@
 import SwiftUI
+import UIKit
+
+public struct ReaderOverlayState: Sendable, Equatable {
+    public let passiveVisible: Bool
+    public let foregroundOccupied: Bool
+
+    public init(passiveVisible: Bool = false, foregroundOccupied: Bool = false) {
+        self.passiveVisible = passiveVisible
+        self.foregroundOccupied = foregroundOccupied
+    }
+
+    public init(isPresented: Bool, suspendsUnderlyingContent: Bool) {
+        self.init(passiveVisible: isPresented && !suspendsUnderlyingContent,
+                  foregroundOccupied: suspendsUnderlyingContent)
+    }
+
+    public static let hidden = Self()
+    public static let passive = Self(passiveVisible: true)
+    public static let foreground = Self(foregroundOccupied: true)
+
+    public var showsPassiveOverlay: Bool { passiveVisible && !foregroundOccupied }
+}
+
+public enum ReaderMotion {
+    public static func overlayDuration(reduceMotion: Bool) -> TimeInterval {
+        Double(reduceMotion ? ReaderDesignMetrics.reducedMotionFadeMillis :
+            ReaderDesignMetrics.navigationPopMillis) / 1_000
+    }
+
+    public static func overlayAnimation(reduceMotion: Bool) -> Animation {
+        let duration = overlayDuration(reduceMotion: reduceMotion)
+        return reduceMotion ? .linear(duration: duration) : .easeOut(duration: duration)
+    }
+}
 
 public struct ReaderButton: View {
     public enum Kind: Sendable { case filled, quiet, destructive }
@@ -6,14 +40,17 @@ public struct ReaderButton: View {
     private let title: String
     private let systemImage: String?
     private let kind: Kind
+    private let fillsWidth: Bool
     private let action: () -> Void
     @Environment(\.readerTheme) private var theme
 
     public init(_ title: String, systemImage: String? = nil, kind: Kind = .filled,
+                fillsWidth: Bool = false,
                 action: @escaping () -> Void) {
         self.title = title
         self.systemImage = systemImage
         self.kind = kind
+        self.fillsWidth = fillsWidth
         self.action = action
     }
 
@@ -26,6 +63,7 @@ public struct ReaderButton: View {
                     Text(title)
                 }
             }
+            .frame(maxWidth: fillsWidth ? .infinity : nil)
             .frame(minWidth: CGFloat(ReaderDesignMetrics.minimumActionTarget),
                    minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget))
             .padding(.horizontal, CGFloat(ReaderDesignMetrics.controlInlineSpacing))
@@ -62,14 +100,22 @@ public struct ReaderCard<Content: View>: View {
 public struct ReaderSearchField: View {
     @Binding private var text: String
     private let prompt: String
+    private let onSubmit: (() -> Void)?
+    private let accessibilityIdentifier: String?
 
-    public init(text: Binding<String>, prompt: String = "搜索") {
+    public init(text: Binding<String>, prompt: String = "搜索",
+                onSubmit: (() -> Void)? = nil,
+                accessibilityIdentifier: String? = nil) {
         _text = text
         self.prompt = prompt
+        self.onSubmit = onSubmit
+        self.accessibilityIdentifier = accessibilityIdentifier
     }
 
     public var body: some View {
-        ReaderTextField(text: $text, prompt: prompt, systemImage: "magnifyingglass")
+        ReaderTextField(text: $text, prompt: prompt, systemImage: "magnifyingglass",
+                        onSubmit: onSubmit, submitLabel: .search, showsClearButton: true,
+                        accessibilityIdentifier: accessibilityIdentifier)
             .accessibilityLabel(prompt)
     }
 }
@@ -78,24 +124,114 @@ public struct ReaderTextField: View {
     @Binding private var text: String
     private let prompt: String
     private let systemImage: String?
+    private let isSecure: Bool
+    private let axis: Axis
+    private let lineLimit: ClosedRange<Int>?
+    private let keyboardType: UIKeyboardType
+    private let textContentType: UITextContentType?
+    private let onSubmit: (() -> Void)?
+    private let submitLabel: SubmitLabel
+    private let showsClearButton: Bool
+    private let accessibilityIdentifier: String?
+    @FocusState private var focused: Bool
     @Environment(\.readerTheme) private var theme
 
-    public init(text: Binding<String>, prompt: String, systemImage: String? = nil) {
+    public init(
+        text: Binding<String>,
+        prompt: String,
+        systemImage: String? = nil,
+        isSecure: Bool = false,
+        axis: Axis = .horizontal,
+        lineLimit: ClosedRange<Int>? = nil,
+        keyboardType: UIKeyboardType = .default,
+        textContentType: UITextContentType? = nil,
+        onSubmit: (() -> Void)? = nil,
+        submitLabel: SubmitLabel = .return,
+        showsClearButton: Bool = false,
+        accessibilityIdentifier: String? = nil
+    ) {
         _text = text
         self.prompt = prompt
         self.systemImage = systemImage
+        self.isSecure = isSecure
+        self.axis = axis
+        self.lineLimit = lineLimit
+        self.keyboardType = keyboardType
+        self.textContentType = textContentType
+        self.onSubmit = onSubmit
+        self.submitLabel = submitLabel
+        self.showsClearButton = showsClearButton
+        self.accessibilityIdentifier = accessibilityIdentifier
     }
 
     public var body: some View {
         HStack(spacing: 8) {
-            if let systemImage { Image(systemName: systemImage).accessibilityHidden(true) }
-            TextField(prompt, text: $text)
+            if let systemImage {
+                Image(systemName: systemImage).accessibilityHidden(true)
+            }
+            field
                 .textFieldStyle(.plain)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(keyboardType)
+                .textContentType(textContentType)
+                .submitLabel(submitLabel)
+                .focused($focused)
+                .onSubmit { onSubmit?() }
+                .modifier(ReaderOptionalAccessibilityIdentifier(identifier: accessibilityIdentifier))
                 .frame(minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget))
+            if showsClearButton, !isSecure, !text.isEmpty {
+                Button {
+                    text = ""
+                    focused = true
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .frame(
+                            minWidth: CGFloat(ReaderDesignMetrics.minimumActionTarget),
+                            minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget)
+                        )
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(theme.secondaryText)
+                .accessibilityLabel("清空输入")
+            }
         }
-        .padding(.horizontal, 12)
-        .background(theme.field, in: RoundedRectangle(cornerRadius: CGFloat(ReaderDesignMetrics.inputRadius)))
-        .overlay(RoundedRectangle(cornerRadius: CGFloat(ReaderDesignMetrics.inputRadius)).stroke(theme.outline, lineWidth: 1))
+        .padding(.horizontal, CGFloat(ReaderDesignMetrics.spaceSmall))
+        .frame(minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget))
+        .background(
+            theme.field,
+            in: RoundedRectangle(cornerRadius: CGFloat(ReaderDesignMetrics.inputRadius))
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: CGFloat(ReaderDesignMetrics.inputRadius))
+                .stroke(theme.outline, lineWidth: 1)
+        }
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder
+    private var field: some View {
+        if isSecure {
+            SecureField(prompt, text: $text)
+        } else if let lineLimit {
+            TextField(prompt, text: $text, axis: axis)
+                .lineLimit(lineLimit)
+        } else {
+            TextField(prompt, text: $text, axis: axis)
+        }
+    }
+}
+
+private struct ReaderOptionalAccessibilityIdentifier: ViewModifier {
+    let identifier: String?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let identifier {
+            content.accessibilityIdentifier(identifier)
+        } else {
+            content
+        }
     }
 }
 
@@ -103,6 +239,7 @@ public struct ReaderToggleRow: View {
     private let title: String
     private let detail: String?
     @Binding private var isOn: Bool
+    @Environment(\.readerTheme) private var theme
 
     public init(_ title: String, detail: String? = nil, isOn: Binding<Bool>) {
         self.title = title
@@ -114,10 +251,12 @@ public struct ReaderToggleRow: View {
         Toggle(isOn: $isOn) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                if let detail { Text(detail).font(.footnote).foregroundStyle(.secondary) }
+                if let detail { Text(detail).font(.footnote).foregroundStyle(theme.secondaryText) }
             }
         }
-        .frame(minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget))
+        .frame(maxWidth: .infinity, minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget),
+               alignment: .leading)
+        .contentShape(Rectangle())
         .accessibilityValue(isOn ? "已开启" : "已关闭")
     }
 }
@@ -138,7 +277,11 @@ public struct ReaderSegmentedControl<Selection: Hashable>: View {
         HStack(spacing: 4) {
             ForEach(options, id: \.self) { option in
                 Button { selection = option } label: {
-                    Text(title(option)).frame(maxWidth: .infinity, minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget))
+                    Text(title(option))
+                        .frame(minWidth: CGFloat(ReaderDesignMetrics.minimumActionTarget),
+                               maxWidth: .infinity,
+                               minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget))
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(selection == option ? theme.onAccent : theme.primaryText)
@@ -172,11 +315,11 @@ public struct ReaderChoiceRow: View {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                    if let detail { Text(detail).font(.footnote).foregroundStyle(.secondary) }
+                    if let detail { Text(detail).font(.footnote).foregroundStyle(theme.secondaryText) }
                 }
                 Spacer(minLength: 0)
             }
-            .frame(minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget))
+            .frame(maxWidth: .infinity, minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget))
         }
         .buttonStyle(.plain)
         .foregroundStyle(selected ? theme.accent : theme.primaryText)
@@ -248,6 +391,7 @@ public struct ReaderDialogShell<Content: View>: View {
     private let title: String
     private let message: String?
     private let content: Content
+    @Environment(\.readerTheme) private var theme
 
     public init(title: String, message: String? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
@@ -258,7 +402,7 @@ public struct ReaderDialogShell<Content: View>: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title).font(.headline)
-            if let message { Text(message).foregroundStyle(.secondary) }
+            if let message { Text(message).foregroundStyle(theme.secondaryText) }
             content
         }
         .padding(CGFloat(ReaderDesignMetrics.spaceLarge))
@@ -299,7 +443,7 @@ public struct ReaderBookRow<Cover: View>: View {
     public var body: some View {
         HStack(spacing: 12) {
             cover.frame(width: CGFloat(ReaderDesignMetrics.shelfCoverWidth), height: CGFloat(ReaderDesignMetrics.shelfCoverHeight))
-                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .clipShape(RoundedRectangle(cornerRadius: CGFloat(ReaderDesignMetrics.bookRowCoverRadius)))
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).lineLimit(ReaderDesignMetrics.shelfTitleMaxLines)
                 if let author { Text(author).font(.footnote).foregroundStyle(theme.secondaryText).lineLimit(1) }
@@ -315,16 +459,22 @@ public struct ReaderBookRow<Cover: View>: View {
 public struct ReaderAdaptiveShell<Sidebar: View, Content: View>: View {
     private let sidebar: Sidebar
     private let content: Content
+    private let sidebarWidth: CGFloat
 
-    public init(@ViewBuilder sidebar: () -> Sidebar, @ViewBuilder content: () -> Content) {
+    public init(sidebarWidth: CGFloat = 240, @ViewBuilder sidebar: () -> Sidebar,
+                @ViewBuilder content: () -> Content) {
         self.sidebar = sidebar()
         self.content = content()
+        self.sidebarWidth = sidebarWidth
     }
 
     public var body: some View {
         GeometryReader { geometry in
             if geometry.size.width >= CGFloat(ReaderDesignMetrics.wideBreakpoint) {
-                HStack(spacing: 0) { sidebar.frame(width: 240); content.frame(maxWidth: .infinity) }
+                HStack(spacing: 0) {
+                    sidebar.frame(width: sidebarWidth)
+                    content.frame(maxWidth: .infinity)
+                }
             } else {
                 content
             }
@@ -336,30 +486,45 @@ public struct ReaderPageScaffold<Content: View, Overlay: View>: View {
     private let title: String
     private let content: Content
     private let boundedOverlay: Overlay
+    private let overlayState: ReaderOverlayState
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init(_ title: String, @ViewBuilder content: () -> Content,
+    public init(_ title: String, overlayState: ReaderOverlayState = .hidden,
+                @ViewBuilder content: () -> Content,
                 @ViewBuilder boundedOverlay: () -> Overlay) {
         self.title = title
         self.content = content()
         self.boundedOverlay = boundedOverlay()
+        self.overlayState = overlayState
     }
 
     public init(_ title: String, @ViewBuilder content: () -> Content)
     where Overlay == EmptyView {
-        self.init(title, content: content, boundedOverlay: { EmptyView() })
+        self.init(title, overlayState: .hidden, content: content, boundedOverlay: { EmptyView() })
     }
 
     public var body: some View {
-        ZStack(alignment: .top) {
-            VStack(spacing: 0) {
-                ReaderTopBar(title, leading: { EmptyView() }, trailing: { EmptyView() })
-                content.frame(maxWidth: .infinity, maxHeight: .infinity)
+        page
+            .overlay(alignment: .top) {
+                if overlayState.showsPassiveOverlay {
+                    boundedOverlay
+                        .frame(maxWidth: .infinity, alignment: .top)
+                        .clipped()
+                        .accessibilityElement(children: .contain)
+                        .transition(.opacity)
+                }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            boundedOverlay
-                .frame(maxWidth: .infinity, alignment: .top)
-                .allowsHitTesting(true)
-                .accessibilityElement(children: .contain)
+            .clipped()
+            .animation(ReaderMotion.overlayAnimation(reduceMotion: reduceMotion), value: overlayState)
+    }
+
+    private var page: some View {
+        VStack(spacing: 0) {
+            if !title.isEmpty {
+                ReaderTopBar(title, leading: { EmptyView() }, trailing: { EmptyView() })
+            }
+            content.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

@@ -55,6 +55,22 @@ public struct ReaderTheme: Sendable, Equatable {
     }
 }
 
+// UI_POLISH_SLOT: local-semantic-metrics-promotion
+public extension ReaderDesignMetrics {
+    static var shelfBookCoverRadius: Int { 7 }
+    static var paperSwatchRadius: Int { 7 }
+    static var speechConfigSectionRadius: Int { 16 }
+    static var speechPlaybackArtworkRadius: Int { 13 }
+    static var speechPlaybackPresetRadius: Int { 12 }
+    static var bookRowCoverRadius: Int { 8 }
+    static var sourceFormFieldMinimumHeight: Int {
+        max(sourceFormFieldHeight, minimumActionTarget)
+    }
+    static var floatingBottomBarClearance: Int {
+        minimumActionTarget + spaceLarge
+    }
+}
+
 private struct ReaderThemeKey: EnvironmentKey {
     static let defaultValue = ReaderTheme(night: false)
 }

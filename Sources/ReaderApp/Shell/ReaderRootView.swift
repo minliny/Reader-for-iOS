@@ -14,23 +14,25 @@ struct ReaderRootView: View {
     }
 
     var body: some View {
-        GeometryReader { geometry in
-            let wide = geometry.size.width >= CGFloat(ReaderDesignMetrics.wideBreakpoint)
-            Group {
-                if wide {
-                    HStack(spacing: 0) {
-                        ReaderNavigationRail(selection: $tab)
+        ReaderAdaptiveShell(sidebarWidth: 86, sidebar: {
+            ReaderNavigationRail(selection: $tab)
+        }, content: {
+            GeometryReader { geometry in
+                let wide = geometry.size.width >= CGFloat(ReaderDesignMetrics.wideBreakpoint)
+                Group {
+                    if wide {
                         tabContent
+                    } else {
+                        tabContent
+                            .safeAreaInset(edge: .bottom, spacing: 0) {
+                                ReaderBottomTabBar(selection: $tab)
+                            }
                     }
-                } else {
-                    tabContent
-                        .safeAreaInset(edge: .bottom, spacing: 0) {
-                            ReaderBottomTabBar(selection: $tab)
-                        }
                 }
+                .frame(width: geometry.size.width, height: geometry.size.height)
             }
-            .background(ReaderTheme(night: appearance.night(system: systemScheme)).background)
-        }
+        })
+        .background(ReaderTheme(night: appearance.night(system: systemScheme)).background)
         .environment(\.readerTheme, ReaderTheme(night: appearance.night(system: systemScheme)))
         .preferredColorScheme(appearance.scheme)
         .readerDesign()
@@ -61,29 +63,25 @@ private struct ReaderBottomTabBar: View {
     @Environment(\.readerTheme) private var theme
 
     var body: some View {
-        HStack(spacing: 8) {
-            ForEach(ReaderPrimaryTab.allCases, id: \.self) { tab in
-                Button { selection = tab } label: {
-                    Label { Text(tab.title).readerTypography(ReaderDesignMetrics.mainTabLabel) } icon: {
-                        ReaderIcon(tab.icon, squareSize: 24)
+        ReaderFloatingBottomBar {
+            HStack(spacing: 8) {
+                ForEach(ReaderPrimaryTab.allCases, id: \.self) { tab in
+                    Button { selection = tab } label: {
+                        Label { Text(tab.title).readerTypography(ReaderDesignMetrics.mainTabLabel) } icon: {
+                            ReaderIcon(tab.icon, squareSize: 24)
+                        }
+                        .foregroundStyle(selection == tab ? theme.onAccent : theme.secondaryText)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(selection == tab ? theme.accentFill : .clear, in: Capsule())
                     }
-                    .foregroundStyle(selection == tab ? theme.onAccent : theme.secondaryText)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(selection == tab ? theme.accentFill : .clear, in: Capsule())
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("main-tab-\(tab.rawValue)")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("main-tab-\(tab.rawValue)")
             }
+            .frame(maxWidth: 360)
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 5)
-        .frame(maxWidth: 360)
-        .background(theme.elevated.opacity(0.96), in: Capsule())
-        .overlay(Capsule().stroke(theme.outline, lineWidth: 1))
-        .shadow(color: theme.shadow.opacity(0.18), radius: 12, y: 3)
-        .padding(.horizontal, 32)
         .padding(.bottom, 15)
         .frame(maxWidth: .infinity)
     }

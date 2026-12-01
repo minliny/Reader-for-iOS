@@ -18,8 +18,12 @@ struct ReadingPresentation<Content: View>: View {
     let controls: ReadingControls
     let onAction: (ReadingControlAction) -> Void
     var speechAvailable = false
+    var sourceEnabled = true
+    var moreAccessibilityIdentifier = "reader-more"
+    var moreAccessibilityValue = ""
     var onBack: () -> Void = {}
     var onSource: () -> Void = {}
+    var onControls: () -> Void = {}
     var onMore: () -> Void = {}
     @ViewBuilder let content: () -> Content
 
@@ -27,7 +31,11 @@ struct ReadingPresentation<Content: View>: View {
         let paper = preferences.paper
         VStack(spacing: 0) {
             ReaderReadingTopBar(title: title, subtitle: subtitle, paper: paper,
-                                sourceEnabled: true, onBack: onBack, onSource: onSource, onMore: onMore)
+                                sourceEnabled: sourceEnabled,
+                                moreAccessibilityIdentifier: moreAccessibilityIdentifier,
+                                moreAccessibilityValue: moreAccessibilityValue,
+                                onBack: onBack, onSource: onSource,
+                                onControls: onControls, onMore: onMore)
             content()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

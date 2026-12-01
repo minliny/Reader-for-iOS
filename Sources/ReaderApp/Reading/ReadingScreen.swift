@@ -28,6 +28,7 @@ struct ReadingScreen: View {
     @AppStorage("reader.keepAwake") private var keepAwake = false
     @Environment(\.scenePhase) var phase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dismiss) private var dismiss
 
     enum Sheet: String, Identifiable {
         case directory, bookmarks, sourceSwitch, downloads
@@ -55,76 +56,21 @@ struct ReadingScreen: View {
     }
 
     var body: some View {
-        let appearance = preferences
-        let progress = model.currentChapterPosition
-        ReadingPresentation(title: model.chapter?.title ?? book.title,
-                            subtitle: "\(model.chapter?.title ?? "当前章节") · \(book.sourceId == "local" ? "本地书籍" : (book.sourceName ?? "在线书源"))",
-                            chapterTitle: model.chapter?.title,
-                            chapterNumber: progress?.number,
-                            chapterCount: progress?.count,
-                            preferences: appearance, controls: controls, onAction: act,
-                            speechAvailable: model.canStartSpeech,
-                            onBack: { Task { await onExit() } },
-                            onSource: { if onlineContext != nil { sheet = .sourceSwitch } },
-                            onMore: { sheet = .directory }) {
-            if let failure = failedChapter {
-                unavailableChapterPage(failure)
-            } else if let chapter = model.chapter {
-                GeometryReader { geometry in
-                    ReadingChapterSurface(chapter: chapter, preferences: appearance, model: model, renderer: renderer,
-                                          onTap: tap)
-                        .id(chapter.generation)
-                        .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
-                            let intent = GestureArbiter().drag(start: value.startLocation,
-                                translation: value.translation, width: geometry.size.width, mode: appearance.mode)
-                            switch intent {
-                            case .next: turn(1)
-                            case .previous: turn(-1)
-                            case .none, .systemBack: break
-                            }
-                        })
-                }
-            } else {
-                PageState(state: model.pageState) { expected in
-                    guard expected == model.generation else { return }
-                    Task { await model.reopen(startChapter: startChapter) }
-                }
+        ReadingPage(state: pageUiState, send: handlePageIntent) {
+            if let chapter = model.chapter {
+                readingSurface(chapter, preferences: preferences)
             }
-        }
-        .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
+        } readingOverlay: {
             ReadingSpeechOverlay(model: model, interaction: speech)
-        }
-        .overlay(alignment: .top) {
-            if let operation = onlineRecovery.operation {
-                onlineRecoveryNotice(operation, available: controls == .hidden && sheet == nil)
-                    .padding(.horizontal, CGFloat(ReaderDesignMetrics.screenInset))
-                    .padding(.top, 32)
-            } else if let recovery = model.recovery {
-                RecoveryNotice(title: recovery.title, message: recovery.message, generation: recovery.generation,
-                               action: recovery.action, availability: controls == .hidden && sheet == nil) { generation, action in
-                    Task { await model.verifyPosition(expected: generation, action: action) }
-                }.padding(.horizontal, CGFloat(ReaderDesignMetrics.screenInset))
-                    .padding(.top, 32)
-            }
-        }
-        .overlay(alignment: .bottom) {
-            if let message = model.toast.message, phase == .active, sheet == nil {
-                TransientToast(message: message).padding(16)
-            }
         }
         .navigationTitle(model.onlineBook?.title ?? book.title)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(appearance.paper.statusBackground, for: .navigationBar)
+        .toolbarBackground(preferences.paper.statusBackground, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
-        .toolbarColorScheme(appearance.paper.systemStatusBarScheme, for: .navigationBar)
+        .toolbarColorScheme(preferences.paper.systemStatusBarScheme, for: .navigationBar)
         .toolbar {
             if onlineContext != nil {
                 ToolbarItem(placement: .topBarTrailing) { onlineToolsMenu }
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button(action: tap) { ReaderIcon(ReaderIconRegistry.readingAppearance) }
-                    .accessibilityLabel("阅读控制岛")
-                    .accessibilityIdentifier("reader-controls")
             }
             ToolbarItem(placement: .topBarTrailing) { shareMenu }
         }
@@ -197,6 +143,151 @@ struct ReadingScreen: View {
                 model.toast.dismiss()
                 drainInBackground()
             }
+        }
+    }
+
+    private var pageUiState: ReadingPageUiState {
+        let progress = model.currentChapterPosition
+        let recovery: ReadingRecoveryUiState?
+        if let operation = onlineRecovery.operation {
+            recovery = ReadingRecoveryUiState(
+                title: "换源待核对",
+                message: "请核对上次换源记录，未完成时将恢复原书源和位置。",
+                generation: operation.generation,
+                action: onlineRecovery.verifying
+                    ? nil
+                    : ReaderRecoveryAction(title: "核对并恢复", generation: operation.generation),
+                available: phase == .active && sheet == nil
+            )
+        } else if let value = model.recovery {
+            recovery = ReadingRecoveryUiState(
+                title: value.title,
+                message: value.message,
+                generation: value.generation,
+                action: value.action,
+                available: phase == .active && sheet == nil
+            )
+        } else {
+            recovery = nil
+        }
+        return ReadingPageUiState(
+            title: model.chapter?.title ?? book.title,
+            subtitle: "\(model.chapter?.title ?? "当前章节") · \(book.sourceId == "local" ? "本地书籍" : (book.sourceName ?? "在线书源"))",
+            chapterTitle: model.chapter?.title,
+            chapterNumber: progress?.number,
+            chapterCount: progress?.count,
+            preferences: preferences,
+            controls: controls,
+            speechAvailable: model.canStartSpeech,
+            sourceEnabled: onlineContext != nil,
+            hasChapter: model.chapter != nil,
+            onlineToolsSourceName: nil,
+            page: model.pageState,
+            toast: phase == .active && sheet == nil ? model.toast.message : nil,
+            recovery: recovery,
+            unavailable: failedChapter.map {
+                ReadingUnavailableUiState(index: $0.index, title: $0.title)
+            },
+            foregroundOccupied: sheet != nil
+        )
+    }
+
+    private func readingSurface(
+        _ chapter: ReadingChapter,
+        preferences: ReadingPreferences
+    ) -> some View {
+        GeometryReader { geometry in
+            ReadingChapterSurface(
+                chapter: chapter,
+                preferences: preferences,
+                model: model,
+                renderer: renderer,
+                onTap: tap
+            )
+            .id(chapter.generation)
+            .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
+                let intent = GestureArbiter().drag(
+                    start: value.startLocation,
+                    translation: value.translation,
+                    width: geometry.size.width,
+                    mode: preferences.mode
+                )
+                switch intent {
+                case .next:
+                    turn(1)
+                case .previous:
+                    turn(-1)
+                case .none, .systemBack:
+                    break
+                }
+            })
+        }
+    }
+
+    private func handlePageIntent(_ intent: ReadingPageIntent) {
+        switch intent {
+        case .back:
+            dismiss()
+        case .source:
+            if onlineContext != nil { sheet = .sourceSwitch }
+        case .more:
+            sheet = .directory
+        case .control(let action):
+            act(action)
+        case .retry(let generation):
+            guard generation == model.generation else { return }
+            Task { await model.reopen(startChapter: startChapter) }
+        case .recover(let generation, let action):
+            guard phase == .active, sheet == nil else { return }
+            if onlineRecovery.operation != nil {
+                verifyOnlineRecovery(expected: generation, action: action)
+            } else {
+                Task { await model.verifyPosition(expected: generation, action: action) }
+            }
+        case .retryUnavailableChapter:
+            retryUnavailableChapter()
+        case .retainCurrentChapter:
+            failedChapter = nil
+        }
+    }
+
+    private func verifyOnlineRecovery(expected: Int, action: Int) {
+        Task {
+            do {
+                if let entry = try await onlineRecovery.verify(
+                    expected: expected,
+                    action: action,
+                    online: .init(runtime: model.runtime)
+                ) {
+                    await model.adoptRecoveredOnlineBook(entry)
+                    onlineContext?.onBookChanged(.init(shelfBook: entry))
+                    failedChapter = nil
+                }
+            } catch {
+                model.feedback(
+                    "暂时无法确认原换源记录，仍可重新核对",
+                    key: "source-switch-recovery-failed"
+                )
+            }
+        }
+    }
+
+    private func retryUnavailableChapter() {
+        guard let failure = failedChapter else { return }
+        if let target = failure.target {
+            Task {
+                do {
+                    try await chooseOnlineDirectoryItem(
+                        target,
+                        index: failure.index,
+                        title: failure.title
+                    )
+                } catch {
+                    model.feedback("请刷新目录后重新打开该章节", key: "offline-target-retry")
+                }
+            }
+        } else {
+            choose(failure.index)
         }
     }
 

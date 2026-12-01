@@ -1,11 +1,10 @@
 import ImageIO
-import ReaderCoreBridge
 import ReaderDesign
 import SwiftUI
 import UIKit
 
 struct BookCover: View {
-    let entry: BookshelfEntryData
+    let entry: ReaderBookUiState
     @Environment(\.readerTheme) private var theme
     @State private var retainedCover: UIImage?
 
@@ -15,17 +14,17 @@ struct BookCover: View {
                 GeometryReader { geometry in
                     Image(uiImage: retainedCover).resizable().scaledToFill()
                         .frame(width: geometry.size.width, height: geometry.size.height)
-                        .clipShape(RoundedRectangle(cornerRadius: 7))
+                        .clipShape(RoundedRectangle(cornerRadius: CGFloat(ReaderDesignMetrics.shelfBookCoverRadius)))
                 }
             } else { placeholder }
         }
         .accessibilityHidden(true)
-        .task(id: entry.coverUrl) { retainedCover = decodeCover() }
+        .task(id: entry.coverURL) { retainedCover = decodeCover() }
     }
 
     private var placeholder: some View {
         ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 7).fill(theme.accentTint)
+            RoundedRectangle(cornerRadius: CGFloat(ReaderDesignMetrics.shelfBookCoverRadius)).fill(theme.accentTint)
             Rectangle().fill(theme.accent.opacity(0.30)).frame(width: 3)
                 .padding(.vertical, 7).padding(.leading, 5)
             VStack(alignment: .leading, spacing: 7) {
@@ -34,7 +33,7 @@ struct BookCover: View {
                     .foregroundStyle(theme.accent)
                     .lineLimit(3)
                 Spacer(minLength: 2)
-                Text(entry.sourceId == "local" ? "本地" : "在线")
+                Text(entry.isLocal ? "本地" : "在线")
                     .font(.system(size: 8, weight: .semibold)).foregroundStyle(theme.accent)
             }
             .padding(.horizontal, 8).padding(.vertical, 8)
@@ -45,7 +44,7 @@ struct BookCover: View {
     }
 
     private func decodeCover() -> UIImage? {
-        guard let uri = entry.coverUrl, uri.utf8.count <= 3 * 1024 * 1024,
+        guard let uri = entry.coverURL, uri.utf8.count <= 3 * 1024 * 1024,
               let separator = uri.firstIndex(of: ",") else { return nil }
         let header = uri[..<separator].lowercased()
         guard header.hasPrefix("data:image/"), header.hasSuffix(";base64"),
@@ -61,7 +60,7 @@ struct BookCover: View {
 }
 
 struct ShelfBookRow: View {
-    let entry: BookshelfEntryData
+    let entry: ReaderBookUiState
     let narrow: Bool
     let selected: Bool
     let onOpen: () -> Void
@@ -90,7 +89,9 @@ struct ShelfBookRow: View {
             } label: {
                 Image(systemName: "ellipsis")
                     .foregroundStyle(theme.secondaryText)
-                    .frame(width: 28, height: 32, alignment: .center)
+                    .frame(width: CGFloat(ReaderDesignMetrics.minimumActionTarget),
+                           height: CGFloat(ReaderDesignMetrics.minimumActionTarget),
+                           alignment: .center)
             }
             .accessibilityLabel("书籍更多操作")
         }
@@ -124,13 +125,13 @@ struct ShelfBookRow: View {
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
             if chapter {
-                Text(entry.currentChapterTitle ?? (entry.readingPosition == nil ? "尚未阅读" : "已保存阅读位置"))
+                Text(entry.currentChapterTitle ?? (entry.hasReadingPosition ? "已保存阅读位置" : "尚未阅读"))
                     .readerTypography(ReaderDesignMetrics.shelfChapter, relativeTo: .caption)
                     .foregroundStyle(theme.secondaryText)
                     .lineLimit(1)
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
-            if entry.sourceId == "local" {
+            if entry.isLocal {
                 Text("本地书籍")
                     .readerTypography(ReaderDesignMetrics.shelfChapter, relativeTo: .caption)
                     .foregroundStyle(theme.secondaryText)
@@ -160,7 +161,7 @@ struct ShelfBookRow: View {
 /// The cover presentation is intentionally a separate view so the list and
 /// grid keep the same cover decoding and placeholder treatment.
 struct ShelfBookGridCard: View {
-    let entry: BookshelfEntryData
+    let entry: ReaderBookUiState
     let onOpen: () -> Void
     @Environment(\.readerTheme) private var theme
 

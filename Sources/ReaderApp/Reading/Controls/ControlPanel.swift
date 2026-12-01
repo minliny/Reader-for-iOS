@@ -29,6 +29,7 @@ struct ControlPanel: View {
     let onAction: (ReadingControlAction) -> Void
     var speechAvailable = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.readerTheme) private var theme
 
     var body: some View {
         if state != .hidden {
@@ -59,7 +60,7 @@ struct ControlPanel: View {
             .padding(CGFloat(ReaderDesignMetrics.cardPadding))
             .background(preferences.paper.controlBackground,
                         in: RoundedRectangle(cornerRadius: CGFloat(ReaderDesignMetrics.cardRadius)))
-            .shadow(color: .black.opacity(0.16), radius: 18, y: 5)
+            .shadow(color: theme.shadow, radius: 18, y: 5)
             .padding(.horizontal, CGFloat(ReaderDesignMetrics.screenInset))
             .padding(.bottom, 12)
             .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))

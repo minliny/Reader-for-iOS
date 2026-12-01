@@ -8,9 +8,13 @@ struct ReaderReadingTopBar: View {
     let subtitle: String
     let paper: ReaderPaper
     let sourceEnabled: Bool
+    var moreAccessibilityIdentifier = "reader-more"
+    var moreAccessibilityValue = ""
     let onBack: () -> Void
     let onSource: () -> Void
+    let onControls: () -> Void
     let onMore: () -> Void
+    @Environment(\.readerTheme) private var theme
 
     var body: some View {
         HStack(spacing: 8) {
@@ -19,6 +23,7 @@ struct ReaderReadingTopBar: View {
                     .frame(width: 44, height: 44)
             }
             .accessibilityLabel("返回")
+            .accessibilityIdentifier("reader-back")
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).readerTypography(ReaderDesignMetrics.readerControlBookTitle, relativeTo: .headline)
                     .lineLimit(1)
@@ -32,20 +37,27 @@ struct ReaderReadingTopBar: View {
             }
             .disabled(!sourceEnabled).opacity(sourceEnabled ? 1 : 0.45)
             .accessibilityLabel("换源")
+            Button(action: onControls) {
+                ReaderIcon(ReaderIconRegistry.readingAppearance, squareSize: 20)
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("阅读控制岛")
+            .accessibilityIdentifier("reader-controls")
             Button(action: onMore) {
                 ReaderIcon(ReaderIconRegistry.more, squareSize: 22).frame(width: 44, height: 44)
             }
             .accessibilityLabel("阅读更多操作")
+            .accessibilityValue(moreAccessibilityValue)
+            .accessibilityIdentifier(moreAccessibilityIdentifier)
         }
         .foregroundStyle(paper.statusForeground)
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .background(paper.statusBackground, in: Capsule())
         .overlay(Capsule().stroke(paper.statusForeground.opacity(0.15), lineWidth: 1))
-        .shadow(color: .black.opacity(0.14), radius: 12, y: 4)
+        .shadow(color: theme.shadow, radius: 12, y: 4)
         .padding(.horizontal, CGFloat(ReaderDesignMetrics.screenInset))
         .padding(.top, 6)
-        .accessibilityIdentifier("reader-top-bar")
     }
 }
 
@@ -76,7 +88,8 @@ struct ReaderReadingControlIsland: View {
                 }
             }
             if state == .full { ReaderAppearanceSummary(preferences: preferences, onAction: onAction) }
-            ReaderReadingQuickGrid(onAction: onAction, speechAvailable: speechAvailable)
+            ReaderReadingQuickGrid(onAction: onAction, speechAvailable: speechAvailable,
+                                   foreground: preferences.paper.foreground)
             ReaderReadingProgressCard(
                 chapterTitle: chapterTitle,
                 chapterNumber: chapterNumber,
@@ -84,14 +97,17 @@ struct ReaderReadingControlIsland: View {
                 preferences: preferences,
                 onAction: onAction
             )
-            ReaderReadingModuleNavigation(selected: state == .full ? "界面" : "翻页", onAction: onAction)
+            ReaderReadingModuleNavigation(selected: state == .full ? "界面" : "翻页",
+                                          foreground: preferences.paper.foreground,
+                                          onAction: onAction)
         }
         .foregroundStyle(preferences.paper.foreground)
         .padding(CGFloat(ReaderDesignMetrics.cardPadding))
         .background(preferences.paper.controlBackground, in: RoundedRectangle(cornerRadius: CGFloat(ReaderDesignMetrics.cardRadius)))
-        .shadow(color: .black.opacity(0.17), radius: 18, y: 5)
+        .shadow(color: theme.shadow, radius: 18, y: 5)
         .padding(.horizontal, CGFloat(ReaderDesignMetrics.screenInset))
-        .padding(.bottom, 10)
+        .padding(.bottom, CGFloat(ReaderDesignMetrics.floatingBottomBarClearance))
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(state == .full ? "reader-controls-full" : "reader-controls-quick")
     }
 }
@@ -99,20 +115,25 @@ struct ReaderReadingControlIsland: View {
 private struct ReaderReadingQuickGrid: View {
     let onAction: (ReadingControlAction) -> Void
     let speechAvailable: Bool
+    let foreground: Color
     var body: some View {
         HStack(spacing: 8) {
             quick("目录", ReaderIconRegistry.directory, .directory)
             quick("书签", ReaderIconRegistry.bookmark, .bookmarks)
             quick("上一章", ReaderIconRegistry.previousChapter, .previous)
             quick("下一章", ReaderIconRegistry.nextChapter, .next)
-            if speechAvailable { quick("朗读", ReaderIconRegistry.ttsHeadphones, .speech) }
+            if speechAvailable {
+                quick("朗读", ReaderIconRegistry.ttsHeadphones, .speech)
+                    .accessibilityIdentifier("reader-tts-start")
+            }
         }
     }
     private func quick(_ title: String, _ icon: ReaderIconMapping, _ action: ReadingControlAction) -> some View {
         Button { onAction(action) } label: {
             VStack(spacing: 3) { ReaderIcon(icon, squareSize: 19); Text(title).readerTypography(ReaderDesignMetrics.readerControlChapterSource, relativeTo: .caption2) }
                 .frame(maxWidth: .infinity, minHeight: 48)
-                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                .background(foreground.opacity(0.08),
+                            in: RoundedRectangle(cornerRadius: CGFloat(ReaderDesignMetrics.inputRadius)))
         }
     }
 }
@@ -141,12 +162,15 @@ private struct ReaderReadingProgressCard: View {
             }
             ProgressView(value: progressValue).tint(preferences.paper.foreground)
         }
-        .padding(10).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+        .padding(10)
+        .background(preferences.paper.foreground.opacity(0.08),
+                    in: RoundedRectangle(cornerRadius: CGFloat(ReaderDesignMetrics.inputRadius)))
     }
 }
 
 private struct ReaderReadingModuleNavigation: View {
     let selected: String
+    let foreground: Color
     let onAction: (ReadingControlAction) -> Void
     var body: some View {
         HStack(spacing: 8) {
@@ -157,7 +181,14 @@ private struct ReaderReadingModuleNavigation: View {
         }
     }
     private func module(_ title: String, _ icon: ReaderIconMapping, _ active: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) { VStack(spacing: 2) { ReaderIcon(icon, squareSize: 18); Text(title).readerTypography(ReaderDesignMetrics.readerControlChapterSource, relativeTo: .caption2) }.frame(maxWidth: .infinity, minHeight: 44).background(active ? Color.white.opacity(0.2) : .clear, in: Circle()) }
+        Button(action: action) {
+            VStack(spacing: 2) {
+                ReaderIcon(icon, squareSize: 18)
+                Text(title).readerTypography(ReaderDesignMetrics.readerControlChapterSource, relativeTo: .caption2)
+            }
+            .frame(maxWidth: .infinity, minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget))
+            .background(active ? foreground.opacity(0.2) : .clear, in: Circle())
+        }
     }
 }
 
