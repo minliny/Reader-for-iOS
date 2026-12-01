@@ -13,6 +13,7 @@ struct MangaReadingToolbar: View {
     var onBack: () -> Void = {}
     var onControls: () -> Void = {}
     var onDirectory: () -> Void = {}
+    @Environment(\.readerTheme) private var theme
 
     var body: some View {
         HStack(spacing: 12) {
@@ -21,7 +22,7 @@ struct MangaReadingToolbar: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).readerTypography(ReaderDesignMetrics.mangaToolbarTitle).lineLimit(1)
                 Text(chapter).readerTypography(ReaderDesignMetrics.mangaToolbarChapter)
-                    .foregroundStyle(.secondary).lineLimit(1)
+                    .foregroundStyle(theme.secondaryText).lineLimit(1)
                     .accessibilityIdentifier("m3-manga-chapter-title")
             }
             Spacer(minLength: 4)
@@ -33,8 +34,8 @@ struct MangaReadingToolbar: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
         .background(.ultraThinMaterial, in: Capsule())
-        .overlay(Capsule().stroke(Color.primary.opacity(0.12), lineWidth: 1))
-        .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
+        .overlay(Capsule().stroke(theme.outline, lineWidth: 1))
+        .shadow(color: theme.shadow, radius: 10, y: 4)
         .padding(.horizontal, CGFloat(ReaderDesignMetrics.screenInset))
         .padding(.top, 6)
     }
@@ -148,6 +149,7 @@ struct MangaReadingDock: View {
         .overlay { RoundedRectangle(cornerRadius: CGFloat(ReaderDesignMetrics.mangaDockRadius)).strokeBorder(theme.divider) }
         .shadow(color: theme.shadow.opacity(0.18), radius: 10, y: 4)
         .padding(.horizontal, CGFloat(ReaderDesignMetrics.screenInset))
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("m3-manga-dock")
     }
 

@@ -11,30 +11,40 @@ struct MangaDownloadScreen: View {
     @Environment(\.readerTheme) private var theme
     @Environment(\.scenePhase) private var phase
 
+    private var uiState: ReaderUiState {
+        ReaderUiState(overlay: phase == .active && toast.message != nil ? .passive : .hidden)
+    }
+
     var body: some View {
-        Group {
-            if let status, !status.chapters.isEmpty {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ReaderTaskProgress(title: book.title, completed: Int(status.completedCount),
-                                           failed: Int(status.failedCount), total: Int(status.chapterCount))
-                            .padding(.vertical, 12)
-                        ForEach(status.chapters, id: \.chapterIndex) { chapter in row(chapter) }
+        ReaderPageScaffold("", overlayState: uiState.overlay) {
+            Group {
+                if let status, !status.chapters.isEmpty {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            ReaderTaskProgress(title: book.title, completed: Int(status.completedCount),
+                                               failed: Int(status.failedCount), total: Int(status.chapterCount))
+                                .padding(.vertical, 12)
+                            ForEach(status.chapters, id: \.chapterIndex) { chapter in row(chapter) }
+                        }
+                        .padding(.horizontal, CGFloat(ReaderDesignMetrics.screenInset))
                     }
-                    .padding(.horizontal, CGFloat(ReaderDesignMetrics.screenInset))
+                } else {
+                    PageState(state: state) { _ in Task { await load(first: true) } }
                 }
-            } else {
-                PageState(state: state) { _ in Task { await load(first: true) } }
+            }
+            .background(theme.background)
+        } boundedOverlay: {
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                if let message = toast.message, phase == .active {
+                    TransientToast(message: message).padding(16)
+                }
             }
         }
-        .background(theme.background)
         .navigationTitle("漫画下载")
         .navigationBarTitleDisplayMode(.inline)
         .readerNavigationBar()
         .accessibilityIdentifier("m3-manga-download-page")
-        .overlay(alignment: .bottom) {
-            if let message = toast.message, phase == .active { TransientToast(message: message).padding(16) }
-        }
         .task(id: phase) {
             guard phase == .active else { toast.dismiss(); return }
             await load(first: true)
@@ -120,8 +130,21 @@ struct MangaDownloadScreen: View {
             guard !Task.isCancelled else { return }
             status = result
             if result.chapters.isEmpty { state = .empty("没有可下载的章节") }
+            if first {
+                recoverInterruptedDownloads(in: result)
+            }
         } catch {
             if status == nil { state = .failed("暂时无法读取漫画下载目录。", actionGeneration: 0) }
+        }
+    }
+
+    private func recoverInterruptedDownloads(in status: M3CacheBookStatusData) {
+        var indexes = Set((try? session.mangaDownloads.pendingRecovery(book)) ?? [])
+        indexes.formUnion(status.chapters.lazy.filter {
+            $0.state == .queued || $0.state == .inProgress
+        }.map(\.chapterIndex))
+        for index in indexes.sorted() where !session.mangaDownloads.isWorking(book, index: index) {
+            _ = try? session.mangaDownloads.start(book, index: index)
         }
     }
 
@@ -137,27 +160,39 @@ struct MangaDownloadLibraryScreen: View {
     @Environment(\.readerTheme) private var theme
 
     var body: some View {
-        Group {
-            if books.isEmpty {
-                PageState(state: state) { _ in Task { await load() } }
-            } else {
-                List(books.map(OnlineBookReference.init(shelfBook:))) { book in
-                    NavigationLink {
-                        MangaDownloadScreen(session: session, book: book)
-                    } label: {
-                        Label(book.title, systemImage: "books.vertical")
-                            .readerTypography(ReaderDesignMetrics.rowLabel)
-                    }
-                }
-                .scrollContentBackground(.hidden)
+        MangaDownloadLibraryPage(state: pageState, send: handlePageIntent) { id in
+            if let entry = books.first(where: {
+                $0.sourceId == id.sourceId && $0.bookId == id.bookId
+            }) {
+                return AnyView(
+                    MangaDownloadScreen(
+                        session: session,
+                        book: OnlineBookReference(shelfBook: entry)
+                    )
+                )
             }
+            return AnyView(EmptyView())
         }
-        .background(theme.background)
         .navigationTitle("漫画下载")
         .navigationBarTitleDisplayMode(.inline)
         .readerNavigationBar()
         .task { await load() }
-        .refreshable { await load() }
+    }
+
+    private var pageState: MangaDownloadLibraryPageUiState {
+        MangaDownloadLibraryPageUiState(
+            books: books.map(BookshelfContent.uiBook),
+            page: state
+        )
+    }
+
+    private func handlePageIntent(_ intent: MangaDownloadLibraryPageIntent) {
+        switch intent {
+        case .retry:
+            Task { await load() }
+        case .refresh:
+            Task { await load() }
+        }
     }
 
     private func load() async {

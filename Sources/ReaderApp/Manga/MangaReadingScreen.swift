@@ -34,40 +34,23 @@ struct MangaReadingScreen: View {
     }
 
     var body: some View {
-        GeometryReader { geometry in
-            VStack(spacing: 0) {
-                MangaReadingToolbar(title: model.book.title, chapter: model.chapter?.chapterTitle ?? "漫画阅读",
-                    controls: controls, onBack: leave, onControls: { controls.toggle() }, onDirectory: { panel = .directory })
-                viewport
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipped()
-                    .overlay(alignment: .top) { recovery }
-                if controls, let chapter = model.chapter, let page = model.currentOrdinal {
-                    MangaReadingDock(page: page + 1, total: chapter.totalPages, direction: direction, paper: paper,
-                        onDirection: { direction = $0 }, onPaper: { paper = $0 }, onPage: turn,
-                        onLocate: { model.resetPosition() }, onSwitch: { panel = .sources }, onDownload: { panel = .downloads },
-                        previousChapter: chapterAction(-1), nextChapter: chapterAction(1))
-                        .disabled(model.busy || model.pendingSwitch != nil)
-                        .padding(.vertical, 6)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .onChange(of: geometry.size, initial: true) { _, value in size = value }
-            .task {
-                size = geometry.size
-                await model.open(chapterIndex: initialChapter, width: pixels)
-                await readChapters()
-                if showSwitch, model.chapter != nil { panel = .sources }
-            }
+        MangaReadingPage(state: pageUiState, send: handlePageIntent) {
+            viewport
         }
-        .background(paper.colors.background.ignoresSafeArea())
-        .readerDesign()
-        .environment(\.readerTheme, paper.colors)
-        .preferredColorScheme(paper == .ink ? .dark : .light)
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden(true)
         .sheet(item: $panel) { selected in sheet(selected) }
-        .accessibilityIdentifier("m3-manga-reader")
+        .background {
+            GeometryReader { geometry in
+                Color.clear
+                    .onAppear { size = geometry.size }
+                    .onChange(of: geometry.size, initial: true) { _, value in size = value }
+            }
+        }
+        .task {
+            await openReader(chapterIndex: initialChapter)
+            if showSwitch, model.chapter != nil { panel = .sources }
+        }
         .onChange(of: phase) { _, value in
             if value != .active { Task { try? await model.flush() } }
         }
@@ -76,6 +59,90 @@ struct MangaReadingScreen: View {
                 await model.retire()
                 if !exiting { await onExit() }
             }
+        }
+    }
+
+    private var pageUiState: MangaReadingPageUiState {
+        let recovery: MangaReadingRecoveryUiState?
+        if model.pendingSwitch != nil {
+            recovery = MangaReadingRecoveryUiState(
+                title: "换源待核对",
+                message: "先核对原操作，再继续阅读。",
+                actionTitle: "核对换源",
+                action: .reconcileSwitch
+            )
+        } else if model.coordinator?.recoveryRequired == true {
+            recovery = MangaReadingRecoveryUiState(
+                title: "位置需要确认",
+                message: "原图位置与当前图源不同。请选择目录重新定位。",
+                actionTitle: "查看目录",
+                action: .directory
+            )
+        } else if model.loadFailed, model.viewport != nil {
+            recovery = MangaReadingRecoveryUiState(
+                title: "漫画操作暂未完成",
+                message: "保留当前图页，请重试或继续阅读。",
+                actionTitle: nil,
+                action: nil
+            )
+        } else {
+            recovery = nil
+        }
+        return MangaReadingPageUiState(
+            title: model.book.title,
+            chapterTitle: model.chapter?.chapterTitle ?? "漫画阅读",
+            controlsExpanded: controls,
+            page: model.currentOrdinal.map { $0 + 1 },
+            totalPages: model.chapter?.totalPages ?? 0,
+            direction: direction,
+            paper: paper,
+            busy: model.busy,
+            hasViewport: model.viewport != nil,
+            loadFailed: model.loadFailed,
+            recovery: recovery,
+            hasPreviousChapter: chapterAction(-1) != nil,
+            hasNextChapter: chapterAction(1) != nil,
+            foregroundOccupied: panel != nil
+        )
+    }
+
+    private func handlePageIntent(_ intent: MangaReadingPageIntent) {
+        switch intent {
+        case .back:
+            leave()
+        case .toggleControls:
+            controls.toggle()
+        case .directory:
+            panel = .directory
+        case .previousPage:
+            turn(-1)
+        case .nextPage:
+            turn(1)
+        case .locate:
+            model.resetPosition()
+        case .switchSource:
+            panel = .sources
+        case .downloads:
+            panel = .downloads
+        case .retry:
+            Task { await openReader(chapterIndex: initialChapter) }
+        case .recover(.reconcileSwitch):
+            Task {
+                if let target = try? await model.reconcileSwitch(width: pixels) {
+                    onBookChanged(target)
+                    await readChapters()
+                }
+            }
+        case .recover(.directory):
+            panel = .directory
+        case .setDirection(let value):
+            direction = value
+        case .setPaper(let value):
+            paper = value
+        case .previousChapter:
+            chapterAction(-1)?()
+        case .nextChapter:
+            chapterAction(1)?()
         }
     }
 
@@ -99,7 +166,7 @@ struct MangaReadingScreen: View {
             }
         } else {
             PageState(state: model.loadFailed ? .failed("暂时无法打开漫画。", actionGeneration: 0) : .loading) { _ in
-                Task { await model.open(chapterIndex: initialChapter, width: pixels); await readChapters() }
+                Task { await openReader(chapterIndex: initialChapter) }
             }
         }
     }
@@ -159,6 +226,13 @@ struct MangaReadingScreen: View {
 
     private func turn(_ offset: Int) {
         Task { await model.move(by: offset, width: pixels) }
+    }
+
+    private func openReader(chapterIndex: Int64?) async {
+        let prior = model.book
+        await model.open(chapterIndex: chapterIndex, width: pixels)
+        if model.book != prior { onBookChanged(model.book) }
+        await readChapters()
     }
 
     private func readChapters() async {

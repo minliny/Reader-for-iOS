@@ -97,7 +97,7 @@ final class ShelfModel {
             var offset: Int64 = 0
             while true {
                 let response = try await runtime.request(ReaderM1.bookshelfList, .init(
-                    sourceKind: .all, contentKind: .text, sortBy: order,
+                    sourceKind: .all, contentKind: .all, sortBy: order,
                     sortDirection: sort == .title ? .ascending : .descending,
                     offset: offset, limit: 100
                 )).value

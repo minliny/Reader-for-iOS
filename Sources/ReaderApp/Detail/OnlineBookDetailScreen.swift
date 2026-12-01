@@ -190,7 +190,8 @@ final class OnlineBookDetailModel {
         // Shelf membership remains a separate Core write.
         return .init(sourceName: book.sourceName, sourceId: book.sourceId, bookId: book.bookId,
                      title: book.title, author: book.author ?? "", coverUrl: book.coverURL, intro: book.intro,
-                     kind: book.kind, lastChapter: book.lastChapter, addedAt: 0, sortIndex: 0, contentKind: .text)
+                     kind: book.kind, lastChapter: book.lastChapter, addedAt: 0, sortIndex: 0,
+                     contentKind: book.isManga ? .manga : .text)
     }
 
     func retarget(_ target: OnlineBookReference) {
