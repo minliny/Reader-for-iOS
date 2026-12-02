@@ -101,6 +101,20 @@ center remain owned by the currently active reading session. Speech
 metadata and playback retire with that owner. The existing application
 UI remains M1/M2.
 
+## M4 本地备份恢复
+
+iOS Host 已接入导出、预检、物理回滚点、journal 续办和原书重关联。在锁定的
+Core `44f45c83` 下，exact Library47 的 metadata apply 仍是
+**OPEN / BLOCKED**：导出包始终携带 `configSnapshot2.sourceGroups`，而
+metadata apply 在比较可派生 catalog 之前调用 `source_groups::restore`，
+被 `sourceGroups.unsupportedByExactLibrary47` 拒绝。Host 会失败关闭、
+验证物理回滚点并写 `.rolledBack`，不会伪造成功。
+
+`Tests/M4BackupTests.swift` 的 `test10ExactLibrary47ParentApplyBlockedByPinnedCoreRollsBack`
+是阻塞边界测试，不是 M4 验收。Core 修复和升 pin 后，必须改成成功路径并做
+独立冷启读回。完整调用链、候选修复和剩余项见
+[M4 exact Library47 阻塞审计](docs/audits/M4_EXACT_LIBRARY47_APPLY_BLOCKER_20261202.md)。
+
 To exercise the exact candidate on an isolated iOS 26.5 simulator, start
 `python3 -B Tests/Loopback/serve.py` and build the explicitly selected
 simulator with `Scripts/test-simulator.sh build`. Run the sibling

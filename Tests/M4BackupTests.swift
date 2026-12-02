@@ -586,16 +586,18 @@ final class M4BackupTests: XCTestCase {
         await target.runtime.close()
     }
 
-    /// Pinned Core 44f45c83 cannot apply any exported metadata package to an
-    /// exact Library47 target: export always emits `configSnapshot2.sourceGroups`,
-    /// while `library_metadata_apply::write_selected_rows` calls
+    /// BLOCKED by pinned Core 44f45c83. Export always emits
+    /// `configSnapshot2.sourceGroups`, while
+    /// `library_metadata_apply::write_selected_rows` calls
     /// `source_groups::restore`, and `source_groups::install` rejects exact
-    /// Library47 with `sourceGroups.unsupportedByExactLibrary47`. The pinned
-    /// storage bridge collapses that detail to the observable
-    /// `STORAGE_FAILURE` / "storage operation failed" result. This test verifies
-    /// that exact47 is a precondition, that only this storage failure is
-    /// accepted, and that the product performs a verified physical rollback
-    /// rather than inventing success.
+    /// Library47 with `sourceGroups.unsupportedByExactLibrary47` before
+    /// comparing the derivable catalog. The pinned storage bridge collapses
+    /// that detail to `STORAGE_FAILURE` / "storage operation failed".
+    ///
+    /// This is a blocker characterization, not M4 acceptance. It proves the
+    /// Host fails closed, journals `.rolledBack`, and leaves the library
+    /// unchanged. When Core is repaired and the pin is raised, this test must
+    /// become a success-path restore with independent cold read-back.
     func test10ExactLibrary47ParentApplyBlockedByPinnedCoreRollsBack() async throws {
         let donorRoot = try isolatedRoot()
         let donor = try await LibraryHost.open(
@@ -677,17 +679,6 @@ final class M4BackupTests: XCTestCase {
         )
         XCTAssertEqual(controlApply.status, .committedCurrent)
         await controlRuntime.close()
-
-        throw XCTSkip(
-            "BLOCKED by pinned Core 44f45c83: exact Library47 parent apply "
-            + "fails in library_metadata_apply.write_selected_rows because "
-            + "source_groups::restore/install rejects the exported "
-            + "configSnapshot2.sourceGroups with "
-            + "sourceGroups.unsupportedByExactLibrary47. The pinned storage "
-            + "bridge exposes only STORAGE_FAILURE / storage operation failed. "
-            + "The Host performed a verified physical rollback and journaled "
-            + ".rolledBack. Original error: \(blockedError)"
-        )
     }
 
     private func openLegacyRuntime(_ directory: URL) async throws -> CoreRuntimeActor {
