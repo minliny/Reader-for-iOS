@@ -69,8 +69,15 @@ def run_directory(run_id):
     return build_path("artifacts") / run_id
 
 
-def build_app_path(configuration, run_id):
-    return build_path("app-derived") / run_id / "Build/Products" / (configuration + "-iphonesimulator") / "Reader.app"
+def build_app_path(configuration, run_id, derived_data_dir=None):
+    allowed_root = build_path("app-derived").resolve()
+    if derived_data_dir is not None:
+        base = Path(derived_data_dir).resolve()
+        if base == allowed_root or not base.is_relative_to(allowed_root):
+            raise RuntimeError("DerivedData directory must reside inside app-derived")
+    else:
+        base = allowed_root / run_id
+    return base / "Build/Products" / (configuration + "-iphonesimulator") / "Reader.app"
 
 
 def check_app(app):
@@ -160,7 +167,7 @@ def atomic_latest(data):
         temporary.unlink(missing_ok=True)
 
 
-def record(configuration, run_id, local_core_manifest=None):
+def record(configuration, run_id, local_core_manifest=None, derived_data_dir=None):
     directory = run_directory(run_id)
     capture_document = json.loads((directory / "capture.json").read_text())
     if capture_document.get("configuration") != configuration or capture_document.get("runId") != run_id:
@@ -171,7 +178,7 @@ def record(configuration, run_id, local_core_manifest=None):
     captured = capture_document["files"]
     if captured != inputs(local_core_manifest) or captured != files_under(directory / "inputs"):
         raise RuntimeError("App inputs changed during compilation; finish source changes before rebuilding")
-    source = build_app_path(configuration, run_id)
+    source = build_app_path(configuration, run_id, derived_data_dir)
     source_files = check_app(source)
     helper = directory / "inputs/scripts/verify-simulator-identity.py"
     source_identity = verify_simulator_identity(source, helper)
@@ -271,13 +278,14 @@ def main():
     parser.add_argument("--run-id", help="Run returned by capture; required for record")
     parser.add_argument("--receipt", type=Path, default=LATEST)
     parser.add_argument("--local-core-manifest", type=Path, help="Explicit source manifest for local development Core only")
+    parser.add_argument("--derived-data-dir", type=Path, help="Optional DerivedData directory under app-derived")
     args = parser.parse_args()
     if args.action == "capture":
         print(capture(args.configuration, args.local_core_manifest))
     elif args.action == "record":
         if args.run_id is None:
             parser.error("record requires --run-id returned by capture")
-        print("Immutable App artifact: " + str(record(args.configuration, args.run_id, args.local_core_manifest)))
+        print("Immutable App artifact: " + str(record(args.configuration, args.run_id, args.local_core_manifest, args.derived_data_dir)))
     else:
         document, _ = load_and_verify(args.receipt)
         if document.get("configuration") != args.configuration:
