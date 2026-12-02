@@ -45,6 +45,10 @@ targets:
         INFOPLIST_FILE: Configuration/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         ENABLE_PREVIEWS: YES
+      configs:
+        Debug:
+          DEBUG_INFORMATION_FORMAT: dwarf
+          SWIFT_COMPILATION_MODE: incremental
     dependencies:
       - framework: .build/ReaderCore.xcframework
         embed: false

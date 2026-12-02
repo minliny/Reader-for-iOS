@@ -41,7 +41,7 @@ test_command=(xcodebuild -project "$ios_root/Reader.xcodeproj" -scheme "$test_sc
   -configuration Debug -sdk iphonesimulator -destination "$destination"
   -derivedDataPath "$test_derived"
   -collect-test-diagnostics never
-  "${selected_tests[@]}" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES)
+  "${selected_tests[@]}" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES ENABLE_PREVIEWS=NO COMPILER_INDEX_STORE_ENABLE=NO)
 # Verify the compiled host before running the selected methods. This does not
 # add a test suite or rebuild Core; test-without-building uses these products.
 "${test_command[@]}" build-for-testing
