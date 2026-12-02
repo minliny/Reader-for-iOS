@@ -798,21 +798,11 @@
     {
       "repository": "Reader-for-HarmonyOS",
       "commit": "33f7c7b21474a76a042ebda911c5f0ff2d73cf54",
-      "path": "entry/src/main/resources/base/media/reading_paper_phone.png",
+      "path": "entry/src/main/resources/base/media/reading_paper_texture.png",
       "gitBlob": "c622248136cc137a988a01c2f72a0aa16bd02a70",
       "sha256": "bfa7f242279d457b7707a7de9116047438c6fb2d437ac143125e8b35c7987a7a",
       "bytes": 102323,
-      "destination": "Reference/PaperSources/reading_paper_phone.png",
-      "license": "Reader project design"
-    },
-    {
-      "repository": "Reader-for-HarmonyOS",
-      "commit": "33f7c7b21474a76a042ebda911c5f0ff2d73cf54",
-      "path": "entry/src/main/resources/base/media/reading_paper_tablet.png",
-      "gitBlob": "c622248136cc137a988a01c2f72a0aa16bd02a70",
-      "sha256": "bfa7f242279d457b7707a7de9116047438c6fb2d437ac143125e8b35c7987a7a",
-      "bytes": 102323,
-      "destination": "Reference/PaperSources/reading_paper_tablet.png",
+      "destination": "Reference/PaperSources/reading_paper_texture.png",
       "license": "Reader project design"
     },
     {
