@@ -6,8 +6,8 @@ import XCTest
 
 @MainActor
 extension M4BackupTests {
-    struct LibrarySnapshot: Equatable {
-        struct PendingRestore: Equatable {
+    struct LibrarySnapshot: Codable, Equatable {
+        struct PendingRestore: Codable, Equatable {
             let archiveIds: [String]
             let progressEntries: Int64
             let legacyProgressEntries: Int64
@@ -27,7 +27,7 @@ extension M4BackupTests {
             }
         }
 
-        struct Original: Equatable {
+        struct Original: Codable, Equatable {
             let key: String
             let descriptorSHA256: String?
             let descriptorByteLength: Int64?

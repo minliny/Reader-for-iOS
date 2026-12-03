@@ -63,7 +63,8 @@ M2 页面回归使用独立的 `ReaderAppUITests` 目标，通过实际页面输
 ## M3 Host and coordinator lane
 
 The active Core and UI inputs are in `Scripts/pins.json`. The M1/M2 golden
-manifest retains its capture pins. The same 34 PNG and pixel digests are
+manifest's PNG and pixel digests remain unchanged while its provenance pins
+are updated to the active inputs. The same 34 PNG and pixel digests are
 rechecked on the active application. The M3 fixtures live in the XCTest
 or loopback targets. Speech uses the existing reading owner; presenting or
 dismissing controls carries no playback operation.
@@ -103,17 +104,25 @@ UI remains M1/M2.
 
 ## M4 本地备份恢复
 
-iOS Host 已接入导出、预检、物理回滚点、journal 续办和原书重关联。在锁定的
-Core `44f45c83` 下，exact Library47 的 metadata apply 仍是
-**OPEN / BLOCKED**：导出包始终携带 `configSnapshot2.sourceGroups`，而
-metadata apply 在比较可派生 catalog 之前调用 `source_groups::restore`，
-被 `sourceGroups.unsupportedByExactLibrary47` 拒绝。Host 会失败关闭、
-验证物理回滚点并写 `.rolledBack`，不会伪造成功。
+iOS Host 已接入导出、预检、物理回滚点、journal 续办和原书重关联。Core pin
+`1090e866` 修复了 exact Library47 metadata apply 的可重建 `sourceGroups`
+校验：可重建 catalog 成功提交，不可表示的独立空分组仍明确拒绝并回滚。
+PR `minliny/Reader-Core#46` 尚未合并，因此 pin 锁定已验证的修复分支 head；
+合并后若切换到 `main`，必须重新核对 SHA 并重跑同一验收矩阵。这次 pin
+相对旧 `44f45c83` 实际移动 40 个 Core 提交（649 个文件，含 Core 主线
+`31b9749d` 的布局重构）；exact47 修复链本身是 `31b9749d` 之上的 3 个提交。
 
-`Tests/M4BackupTests.swift` 的 `test10ExactLibrary47ParentApplyBlockedByPinnedCoreRollsBack`
-是阻塞边界测试，不是 M4 验收。Core 修复和升 pin 后，必须改成成功路径并做
-独立冷启读回。完整调用链、候选修复和剩余项见
-[M4 exact Library47 阻塞审计](docs/audits/M4_EXACT_LIBRARY47_APPLY_BLOCKER_20261202.md)。
+`Tests/M4BackupExact47Tests.swift` 覆盖可重建非空 catalog 的成功恢复、
+独立冷启读回、真实物理回滚、产品可达状态下的丢失 ACK 续办和不可表示分组
+反例。八项 exact47 测试在专用模拟器和
+iPhone 14 Pro Max 上各通过 8/8，0 failure、0 skip；模拟器证据在
+`.build/evidence/ios-pin1090-sim-current-20261203/`，真机证据在
+`.build/evidence/ios-pin1090-device-current-20261203/`；这些路径被 `.gitignore`
+忽略，属于 `LOCAL_ONLY / NOT_VERSIONED` 本地回执。M4 基础回归在两边各
+11/11 通过，模拟器 M3 HTTP-TTS 可信回环 2/2 通过。正式发布签名、真机听觉、
+公网真实源/账号/HTTP-TTS 和用户验收仍为 `NOT_RUN`。完整调用链、构建绑定
+与剩余边界见
+[M4 exact Library47 修复与验收审计](docs/audits/M4_EXACT_LIBRARY47_APPLY_AUDIT_20261202.md)。
 
 To exercise the exact candidate on an isolated iOS 26.5 simulator, start
 `python3 -B Tests/Loopback/serve.py` and build the explicitly selected

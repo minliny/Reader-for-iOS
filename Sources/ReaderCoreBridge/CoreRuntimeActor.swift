@@ -14,6 +14,7 @@ public struct CoreRequestFailure: Error, Sendable {
     public let id: CoreOperationID
     public let value: ReaderM1Error
     public let m2Value: M2ProtocolError
+    public let storageReason: String?
 }
 
 public struct CoreHostControlRejection: Error, Sendable {
@@ -74,6 +75,19 @@ public actor CoreRuntimeActor {
         let requestId: Int64
         let deliveryId: Int64?
         let type: String
+    }
+
+    private struct RawErrorDetailsEnvelope: Decodable {
+        struct ErrorValue: Decodable {
+            struct Details: Decodable {
+                let category: String?
+                let storageReason: String?
+            }
+
+            let details: Details?
+        }
+
+        let error: ErrorValue
     }
 
     private enum Terminal: Sendable {
@@ -274,9 +288,13 @@ public actor CoreRuntimeActor {
             switch route.type {
             case "result": terminal = .result(bytes)
             case "error":
+                let diagnostic = try? decoder.decode(
+                    RawErrorDetailsEnvelope.self, from: bytes
+                ).error.details
                 let error = CoreRequestFailure(id: id,
                     value: try decoder.decode(ReaderM1ErrorEvent.self, from: bytes).error,
-                    m2Value: try decoder.decode(M2ProtocolErrorEvent.self, from: bytes).error)
+                    m2Value: try decoder.decode(M2ProtocolErrorEvent.self, from: bytes).error,
+                    storageReason: diagnostic?.storageReason)
                 terminal = .failure(error)
                 if route.requestId == 0 {
                     if let deliveryId = route.deliveryId, deliveryId > 0 {

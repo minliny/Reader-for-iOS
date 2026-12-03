@@ -343,6 +343,21 @@ extension M4BackupService {
            let description = localized.errorDescription {
             return description
         }
+        if let failure = error as? CoreRequestFailure {
+            var parts = [failure.m2Value.code.rawValue]
+            if let category = failure.m2Value.details?.category {
+                parts.append(category)
+            }
+            if let storageReason = failure.storageReason {
+                parts.append(storageReason)
+            }
+            parts.append(failure.m2Value.message)
+            if let reason = failure.m2Value.details?.reason,
+               !parts.contains(reason) {
+                parts.append(reason)
+            }
+            return parts.joined(separator: " / ")
+        }
         return String(reflecting: error)
     }
 

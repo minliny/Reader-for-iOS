@@ -586,111 +586,17 @@ final class M4BackupTests: XCTestCase {
         await target.runtime.close()
     }
 
-    /// BLOCKED by pinned Core 44f45c83. Export always emits
-    /// `configSnapshot2.sourceGroups`, while
-    /// `library_metadata_apply::write_selected_rows` calls
-    /// `source_groups::restore`, and `source_groups::install` rejects exact
-    /// Library47 with `sourceGroups.unsupportedByExactLibrary47` before
-    /// comparing the derivable catalog. The pinned storage bridge collapses
-    /// that detail to `STORAGE_FAILURE` / "storage operation failed".
-    ///
-    /// This is a blocker characterization, not M4 acceptance. It proves the
-    /// Host fails closed, journals `.rolledBack`, and leaves the library
-    /// unchanged. When Core is repaired and the pin is raised, this test must
-    /// become a success-path restore with independent cold read-back.
-    func test10ExactLibrary47ParentApplyBlockedByPinnedCoreRollsBack() async throws {
-        let donorRoot = try isolatedRoot()
-        let donor = try await LibraryHost.open(
-            directory: donorRoot.appendingPathComponent("library", isDirectory: true)
-        )
-        let source = try fixture("local-reading", "txt")
-        let imported = try await importFixture(
-            source, runtime: donor.runtime, root: donorRoot
-        )
-        _ = try await seedProgress(
-            donor.runtime, bookId: imported.bookId, chapterOffset: 17
-        )
-        let password = "M4 exact47 blocked password"
-        let exported = try await M4BackupService(
-            dataDirectory: donor.dataDirectory, runtime: donor.runtime
-        ).export(password: password)
-
-        let targetRoot = try isolatedRoot()
-        let target = try await LibraryHost.open(
-            directory: targetRoot.appendingPathComponent("library", isDirectory: true)
-        )
-        XCTAssertFalse(target.supportsDedicatedSourceGroups)
-        let service = M4BackupService(
-            dataDirectory: target.dataDirectory, runtime: target.runtime
-        )
-        let before = try await librarySnapshot(
-            target.runtime, dataDirectory: target.dataDirectory
-        )
-        var rolledBack: M4RestoreRolledBack?
-        do {
-            _ = try await service.restore(
-                package: exported.file, password: password,
-                originals: [.init(bookId: imported.bookId, file: source)]
-            )
-            XCTFail("Exact Library47 metadata restore unexpectedly succeeded")
-        } catch let error as M4RestoreRolledBack {
-            rolledBack = error
-        } catch {
-            XCTFail("Unexpected exact47 restore result: \(error)")
-        }
-        let after = try await librarySnapshot(
-            target.runtime, dataDirectory: target.dataDirectory
-        )
-        let pendingAfter = try await service.pendingJournal()
-        let journalAfter = try await service.readJournal()
-        await donor.runtime.close()
-        await target.runtime.close()
-        let blockedError = try XCTUnwrap(rolledBack).originalError
-        XCTAssertNil(pendingAfter)
-        let journal = try XCTUnwrap(journalAfter)
-        XCTAssertEqual(journal.parentPhase, .rolledBack)
-        XCTAssertEqual(after, before)
-        XCTAssertFalse(journal.requiresResume)
-        XCTAssertFalse(journal.resources.contains {
-            $0.phase == .finalized || $0.phase == .persisted
-        })
-        guard blockedError.contains("storage operation failed"),
-              blockedError.contains("STORAGE_FAILURE") else {
-            XCTFail(
-                "Exact47 restore rolled back for an unrelated reason: "
-                + blockedError
-            )
-            return
-        }
-
-        let controlDirectory = try isolatedRoot()
-            .appendingPathComponent("dedicated-library", isDirectory: true)
-        let controlRuntime = try await openLegacyRuntime(controlDirectory)
-        XCTAssertNotEqual(
-            try CoreFileABI.probe(controlDirectory).observation.layout?.layoutId,
-            "reader-sqlite-47-remote"
-        )
-        let controlApply = try await directApply(
-            package: exported.file,
-            password: password,
-            packageSha256: exported.packageSha256,
-            operationId: UUID().uuidString.lowercased(),
-            runtime: controlRuntime
-        )
-        XCTAssertEqual(controlApply.status, .committedCurrent)
-        await controlRuntime.close()
-    }
-
-    private func openLegacyRuntime(_ directory: URL) async throws -> CoreRuntimeActor {
+    func openLegacyRuntime(_ directory: URL) async throws -> CoreRuntimeActor {
         try await CoreRuntimeActor.open(
             config: ReaderRuntimeConfig(dataDirectory: directory.path),
             host: SystemSurfaceHost()
         )
     }
 
-    private func directApply(
+    func directApply(
         package: URL, password: String, packageSha256: String,
-        operationId: String, runtime: CoreRuntimeActor
+        operationId: String, runtime: CoreRuntimeActor,
+        quarantineRestoredRules: Bool = false
     ) async throws -> M4LibraryPackageRestoreApplyData {
         let content = try String(contentsOf: package, encoding: .utf8)
         return try await runtime.request(
@@ -700,12 +606,12 @@ final class M4BackupTests: XCTestCase {
                 packageSha256: packageSha256,
                 password: password,
                 content: content,
-                quarantineRestoredRules: false
+                quarantineRestoredRules: quarantineRestoredRules
             )
         ).value
     }
 
-    private func cachePackage(
+    func cachePackage(
         _ source: URL, sha256: String, in dataDirectory: URL
     ) throws {
         let cacheDirectory = dataDirectory.appendingPathComponent("m4-backups", isDirectory: true)
@@ -734,11 +640,11 @@ final class M4BackupTests: XCTestCase {
         )
     }
 
-    private func shelfIDs(_ library: LibraryHost) async throws -> [String] {
+    func shelfIDs(_ library: LibraryHost) async throws -> [String] {
         try await shelfIDs(library.runtime)
     }
 
-    private func shelfIDs(_ runtime: CoreRuntimeActor) async throws -> [String] {
+    func shelfIDs(_ runtime: CoreRuntimeActor) async throws -> [String] {
         let data = try await runtime.request(ReaderM1.bookshelfList, .init(
             sourceKind: .all,
             contentKind: .text,
@@ -750,7 +656,7 @@ final class M4BackupTests: XCTestCase {
         return data.books.map { "\($0.sourceId):\($0.bookId)" }
     }
 
-    private func backupFiles(_ dataDirectory: URL) throws -> [String] {
+    func backupFiles(_ dataDirectory: URL) throws -> [String] {
         let directory = dataDirectory.appendingPathComponent(
             "backups", isDirectory: true
         )
@@ -760,7 +666,7 @@ final class M4BackupTests: XCTestCase {
         return try FileManager.default.contentsOfDirectory(atPath: directory.path)
     }
 
-    private func corruptPackage(_ source: URL, in directory: URL) throws -> URL {
+    func corruptPackage(_ source: URL, in directory: URL) throws -> URL {
         var object = try XCTUnwrap(
             JSONSerialization.jsonObject(with: Data(contentsOf: source))
                 as? [String: Any]

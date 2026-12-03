@@ -18,6 +18,14 @@ def object_bytes(repo, role, path):
     )
 
 
+def object_list(repo, role, directory):
+    output = subprocess.check_output([
+        "git", "-C", str(workspace / repo), "ls-tree", "-r", "--name-only",
+        pin[role], "--", directory,
+    ])
+    return output.decode().splitlines()
+
+
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -44,10 +52,12 @@ def main():
             if declared != actual:
                 manifest_drift[path] = {"declared": declared, "actual": actual}
     paths = {}
-    core_path = "bindings/ios/Sources/ReaderCoreClient/Generated/ReaderProtocolModels.swift"
-    paths["Sources/ReaderCoreBridge/Generated/ReaderProtocolModels.swift"] = (
-        "Reader-Core", "core", core_path, None
-    )
+    core_generated = "bindings/ios/Sources/ReaderCoreClient/Generated"
+    core_path = f"{core_generated}/ReaderProtocolModels.swift"
+    for source in object_list("Reader-Core", "core", core_generated):
+        paths["Sources/ReaderCoreBridge/Generated/" + Path(source).name] = (
+            "Reader-Core", "core", source, None
+        )
     paths["Sources/ReaderCoreBridge/Generated/ReaderCoreClient.swift"] = (
         "Reader-Core", "core", "bindings/ios/Sources/ReaderCoreClient/ReaderCoreClient.swift", None
     )
@@ -191,6 +201,11 @@ def main():
                    if file.is_file()} - inputs.keys()
     if extra_icons:
         raise SystemExit(f"Unexpected icon files: {sorted(extra_icons)}")
+    generated_root = project / "Sources/ReaderCoreBridge/Generated"
+    extra_generated = {str(file.relative_to(project)) for file in generated_root.glob("*")
+                       if file.is_file()} - inputs.keys()
+    if extra_generated:
+        raise SystemExit(f"Unexpected generated files: {sorted(extra_generated)}")
 
     target = project / "Scripts/input-receipt.json"
     data = (json.dumps(receipt, ensure_ascii=False, indent=2) + "\n").encode()

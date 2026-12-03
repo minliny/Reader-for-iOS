@@ -3,7 +3,7 @@
 # The two process phases share only synthetic data in the test app's container.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-mode="${1:?usage: test-simulator.sh build|write|cold|wave2write|wave2cold|design|m2host|m2edit|m2write|m2cold|m2ui|m2ui-source|m2ui-online|m3write|m3cold|m3download-kill|m3switch-kill|m3speech|m3ui-manga|m3ui-speech <UDID> <derived> <evidence>}"
+mode="${1:?usage: test-simulator.sh build|write|cold|wave2write|wave2cold|design|m2host|m2edit|m2write|m2cold|m2ui|m2ui-source|m2ui-online|m3write|m3cold|m3download-kill|m3switch-kill|m3speech|m3ui-manga|m3ui-speech|m4-exact47-write|m4-exact47-cold|m4-exact47-rollback-write|m4-exact47-rollback-cold|m4-lostack-write|m4-lostack-cold|m4-reject-write|m4-reject-cold <UDID> <derived> <evidence>}"
 device="${2:?isolated simulator UDID required}"
 derived="${3:?isolated DerivedData path required}"
 evidence="${4:?immutable evidence directory required}"
@@ -185,7 +185,7 @@ case "$mode" in
       ReaderAppTests/M3MangaTests/test06MangaSourceSwitchRecoversAfterSIGKILL \
       M3-source-switch-kill.json
     ;;
-  write|cold|wave2write|wave2cold|design|m2host|m2edit|m2write|m2cold|m2ui|m2ui-source|m2ui-online|m3write|m3cold|m3speech|m3ui-manga|m3ui-speech)
+  write|cold|wave2write|wave2cold|design|m2host|m2edit|m2write|m2cold|m2ui|m2ui-source|m2ui-online|m3write|m3cold|m3speech|m3ui-manga|m3ui-speech|m4-exact47-write|m4-exact47-cold|m4-exact47-rollback-write|m4-exact47-rollback-cold|m4-lostack-write|m4-lostack-cold|m4-reject-write|m4-reject-cold)
     if [[ "$mode" == m2ui* || "$mode" == m3ui-* ]]; then
       reset_ui_app_data
     fi
@@ -197,6 +197,30 @@ case "$mode" in
       tests=(-only-testing:ReaderAppTests/M3MangaTests/test01LoopbackTransferRetryTilesBudgetAndSave)
     elif [[ "$mode" == m3cold ]]; then
       tests=(-only-testing:ReaderAppTests/M3MangaTests/test02IndependentProcessRestoresLogicalPageAndPoint)
+    elif [[ "$mode" == m4-exact47-write ]]; then
+      tests=(-only-testing:ReaderAppTests/M4BackupTests/test10ExactLibrary47RestoreCompletesFourStages)
+      timeout=240
+    elif [[ "$mode" == m4-exact47-cold ]]; then
+      tests=(-only-testing:ReaderAppTests/M4BackupTests/test11ExactLibrary47IndependentColdReadback)
+      timeout=240
+    elif [[ "$mode" == m4-exact47-rollback-write ]]; then
+      tests=(-only-testing:ReaderAppTests/M4BackupTests/test12ExactLibrary47PhysicalRollbackWriter)
+      timeout=240
+    elif [[ "$mode" == m4-exact47-rollback-cold ]]; then
+      tests=(-only-testing:ReaderAppTests/M4BackupTests/test13ExactLibrary47RollbackColdOriginalReadback)
+      timeout=240
+    elif [[ "$mode" == m4-lostack-write ]]; then
+      tests=(-only-testing:ReaderAppTests/M4BackupTests/test14ExactLibrary47LostAckWriterCheckpoint)
+      timeout=240
+    elif [[ "$mode" == m4-lostack-cold ]]; then
+      tests=(-only-testing:ReaderAppTests/M4BackupTests/test15ExactLibrary47IndependentColdResume)
+      timeout=240
+    elif [[ "$mode" == m4-reject-write ]]; then
+      tests=(-only-testing:ReaderAppTests/M4BackupTests/test16ExactLibrary47RejectsStandaloneGroupAndRollsBack)
+      timeout=240
+    elif [[ "$mode" == m4-reject-cold ]]; then
+      tests=(-only-testing:ReaderAppTests/M4BackupTests/test17ExactLibrary47RejectedApplyColdOriginalReadback)
+      timeout=240
     elif [[ "$mode" == m3speech ]]; then
       tests=(-only-testing:ReaderAppTests/M3SpeechTests)
     elif [[ "$mode" == m3ui-manga ]]; then
