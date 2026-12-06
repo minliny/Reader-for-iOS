@@ -5,6 +5,7 @@ public struct LibraryProbe: Decodable, Sendable {
     public struct Observation: Decodable, Sendable {
         public struct Layout: Decodable, Sendable {
             public let layoutId: String
+            public let databaseIdentity: String?
         }
 
         public let freshStorage: Bool

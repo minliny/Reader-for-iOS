@@ -38,6 +38,7 @@ struct M4BackupSettingsScreen: View {
     @State private var importing = false
     @State private var sharing = false
     @State private var pendingOperation: String?
+    @State private var busy = false
 
     var body: some View {
         M4BackupSettingsPage(state: pageState, send: handle)
@@ -115,24 +116,44 @@ struct M4BackupSettingsScreen: View {
             },
             message: message,
             hasPendingOperation: pendingOperation != nil,
-            canRestore: selectedPackage != nil
+            canRestore: selectedPackage != nil,
+            isBusy: busy
         )
     }
 
     private func handle(_ intent: M4BackupSettingsPageIntent) {
         switch intent {
         case .export(let password):
-            Task { await export(password) }
+            guard !busy else { return }
+            busy = true
+            Task {
+                defer { busy = false }
+                await export(password)
+            }
         case .choosePackage:
+            guard !busy else { return }
             importing = true
         case .inspect(let password):
-            guard let selectedPackage else { return }
-            Task { await inspect(selectedPackage, password: password) }
+            guard !busy, let selectedPackage else { return }
+            busy = true
+            Task {
+                defer { busy = false }
+                await inspect(selectedPackage, password: password)
+            }
         case .restore(let password):
-            guard let selectedPackage else { return }
-            Task { await restore(selectedPackage, password: password) }
+            guard !busy, let selectedPackage else { return }
+            busy = true
+            Task {
+                defer { busy = false }
+                await restore(selectedPackage, password: password)
+            }
         case .resume(let password):
-            Task { await resume(password: password) }
+            guard !busy else { return }
+            busy = true
+            Task {
+                defer { busy = false }
+                await resume(password: password)
+            }
         case .share:
             sharing = true
         case .chooseOriginal(let bookId):

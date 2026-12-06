@@ -1,11 +1,11 @@
 // GENERATED FILE — DO NOT EDIT.
 // Generator: scripts/generate-theme-tokens.mjs
-// Input: theme/registry.json  466660576f5b656a89ab26b99ed91ae54146b4fce195e920c57cc6ae27c6cc05
+// Input: theme/registry.json  c54859bece331be98c734f9d3095c66b6d453d8a69a2c8c530db40a86331a333
 // Values are packed ARGB (0xAARRGGBB); SwiftUI converts with Color(.sRGB,
 // red:green:blue:opacity:) helpers below, so no UIKit/SwiftUI import is needed.
 import Foundation
 
-/// Every app color role in theme/registry.json (559), day + night.
+/// Every app color role in theme/registry.json (379), day + night.
 public enum ReaderAppRole: String, CaseIterable, Sendable {
     case tokAccent = "TOK_ACCENT"
     case tokActionDivider = "TOK_ACTION_DIVIDER"
@@ -136,6 +136,7 @@ public enum ReaderAppRole: String, CaseIterable, Sendable {
     case appAppearanceSelectOpenFill = "app.appearance.selectOpenFill"
     case appAppearanceSelectSelected = "app.appearance.selectSelected"
     case appAppearanceSelectSurface = "app.appearance.selectSurface"
+    case appAutoPageStopInk = "app.autoPage.stopInk"
     case appBookmarkEmptyAction = "app.bookmark.emptyAction"
     case appBookmarkExcerptAccent = "app.bookmark.excerptAccent"
     case appBookshelfSheetSurface = "app.bookshelf.sheetSurface"
@@ -159,29 +160,15 @@ public enum ReaderAppRole: String, CaseIterable, Sendable {
     case appChromeRaisedShadowNear = "app.chrome.raisedShadowNear"
     case appControlItemInk = "app.control.itemInk"
     case appControlOnPrimary = "app.control.onPrimary"
-    case appControlPaint172F6373 = "app.control.paint.172F6373"
-    case appControlPaint1A2F6373 = "app.control.paint.1A2F6373"
-    case appControlPaint212F6373 = "app.control.paint.212F6373"
-    case appControlPaint299B8466 = "app.control.paint.299B8466"
-    case appControlPaint2E9B8466 = "app.control.paint.2E9B8466"
-    case appControlPaint332C25 = "app.control.paint.332C25"
-    case appControlPaint33Ffffff = "app.control.paint.33FFFFFF"
-    case appControlPaint382F2314 = "app.control.paint.382F2314"
-    case appControlPaint472F6373 = "app.control.paint.472F6373"
-    case appControlPaint4D2F6373 = "app.control.paint.4D2F6373"
-    case appControlPaint5B5046 = "app.control.paint.5B5046"
-    case appControlPaint5C2F6373 = "app.control.paint.5C2F6373"
-    case appControlPaint66B4A697 = "app.control.paint.66B4A697"
-    case appControlPaint8C3D36 = "app.control.paint.8C3D36"
-    case appControlPaint99Fff8Ef = "app.control.paint.99FFF8EF"
-    case appControlPaint99Ffffff = "app.control.paint.99FFFFFF"
-    case appControlPaintB4A697 = "app.control.paint.B4A697"
-    case appControlPaintC6Bfb2 = "app.control.paint.C6BFB2"
-    case appControlPaintF6Ecdd = "app.control.paint.F6ECDD"
-    case appControlPaintFffaf4 = "app.control.paint.FFFAF4"
     case appCoverBorder = "app.cover.border"
+    case appCoverComicBorder = "app.cover.comicBorder"
+    case appCoverComicMetaInk = "app.cover.comicMetaInk"
+    case appCoverComicRule = "app.cover.comicRule"
     case appCoverComicSurfaceEnd = "app.cover.comicSurfaceEnd"
     case appCoverComicSurfaceStart = "app.cover.comicSurfaceStart"
+    case appCoverComicTitleInk = "app.cover.comicTitleInk"
+    case appCoverComicTopRule = "app.cover.comicTopRule"
+    case appCoverComicWatermark = "app.cover.comicWatermark"
     case appCoverDefaultProgressInk = "app.cover.defaultProgressInk"
     case appCoverDefaultProgressTrack = "app.cover.defaultProgressTrack"
     case appCoverFallbackMask = "app.cover.fallbackMask"
@@ -189,11 +176,15 @@ public enum ReaderAppRole: String, CaseIterable, Sendable {
     case appCoverNovelSpineStart = "app.cover.novelSpineStart"
     case appCoverNovelSurfaceEnd = "app.cover.novelSurfaceEnd"
     case appCoverNovelSurfaceStart = "app.cover.novelSurfaceStart"
+    case appCoverNovelTopRule = "app.cover.novelTopRule"
+    case appCoverNovelWatermark = "app.cover.novelWatermark"
     case appCoverPlaceholder = "app.cover.placeholder"
     case appCoverProgressPillBg = "app.cover.progressPillBg"
     case appCoverProgressPillBorder = "app.cover.progressPillBorder"
     case appCoverProgressPillInk = "app.cover.progressPillInk"
     case appCoverProgressPillTrack = "app.cover.progressPillTrack"
+    case appCoverSpineHighlight = "app.cover.spineHighlight"
+    case appCoverSpineShadow = "app.cover.spineShadow"
     case appDetailFooterFadeSoft = "app.detail.footerFadeSoft"
     case appDetailFooterFadeSolid = "app.detail.footerFadeSolid"
     case appDetailFooterFadeTransparent = "app.detail.footerFadeTransparent"
@@ -215,194 +206,6 @@ public enum ReaderAppRole: String, CaseIterable, Sendable {
     case appHeaderVeilBorder = "app.header.veilBorder"
     case appHeaderVeilSurface = "app.header.veilSurface"
     case appHeaderVeilSurfaceScrolled = "app.header.veilSurfaceScrolled"
-    case appIconBookDetailBack1F1B17 = "app.icon.book_detail_back.1F1B17"
-    case appIconBookDetailDirectory1F3528 = "app.icon.book_detail_directory.1F3528"
-    case appIconBookshelfCompassActiveFffaf4 = "app.icon.bookshelf_compass_active.FFFAF4"
-    case appIconBookshelfCompassOutline756F69 = "app.icon.bookshelf_compass_outline.756F69"
-    case appIconBookshelfEmptyLibrary1F1B17 = "app.icon.bookshelf_empty_library.1F1B17"
-    case appIconBookshelfFilter756F69 = "app.icon.bookshelf_filter.756F69"
-    case appIconBookshelfFilterActive2D4A3E = "app.icon.bookshelf_filter_active.2D4A3E"
-    case appIconBookshelfGrid2D4A3E = "app.icon.bookshelf_grid.2D4A3E"
-    case appIconBookshelfGridOutline756F69 = "app.icon.bookshelf_grid_outline.756F69"
-    case appIconBookshelfLibraryActiveFffaf4 = "app.icon.bookshelf_library_active.FFFAF4"
-    case appIconBookshelfLibraryOutline756F69 = "app.icon.bookshelf_library_outline.756F69"
-    case appIconBookshelfList756F69 = "app.icon.bookshelf_list.756F69"
-    case appIconBookshelfListActive2D4A3E = "app.icon.bookshelf_list_active.2D4A3E"
-    case appIconBookshelfMore1F1B17 = "app.icon.bookshelf_more.1F1B17"
-    case appIconBookshelfMoreF8F4Ec = "app.icon.bookshelf_more.F8F4EC"
-    case appIconBookshelfMoreBatch1F1B17 = "app.icon.bookshelf_more_batch.1F1B17"
-    case appIconBookshelfMoreDownload1F1B17 = "app.icon.bookshelf_more_download.1F1B17"
-    case appIconBookshelfMoreImport1F1B17 = "app.icon.bookshelf_more_import.1F1B17"
-    case appIconBookshelfMoreSettings1F1B17 = "app.icon.bookshelf_more_settings.1F1B17"
-    case appIconBookshelfMoreUpdate1F1B17 = "app.icon.bookshelf_more_update.1F1B17"
-    case appIconBookshelfMultiselectTrashD7473E = "app.icon.bookshelf_multiselect_trash.D7473E"
-    case appIconBookshelfRssActiveFffaf4 = "app.icon.bookshelf_rss_active.FFFAF4"
-    case appIconBookshelfRssOutline756F69 = "app.icon.bookshelf_rss_outline.756F69"
-    case appIconBookshelfSearch1F1B17 = "app.icon.bookshelf_search.1F1B17"
-    case appIconBookshelfSettings756F69 = "app.icon.bookshelf_settings.756F69"
-    case appIconBookshelfSettingsActiveFffaf4 = "app.icon.bookshelf_settings_active.FFFAF4"
-    case appIconBookshelfSettingsOutline756F69 = "app.icon.bookshelf_settings_outline.756F69"
-    case appIconDiscoverApplyFfffff = "app.icon.discover_apply.FFFFFF"
-    case appIconDiscoverFilter3F372F = "app.icon.discover_filter.3F372F"
-    case appIconDiscoverFilterChevron3F372F = "app.icon.discover_filter_chevron.3F372F"
-    case appIconDiscoverRefresh1F1B17 = "app.icon.discover_refresh.1F1B17"
-    case appIconDiscoverSourceChevron1F1B17 = "app.icon.discover_source_chevron.1F1B17"
-    case appIconDiscoverSourceStack1F3528 = "app.icon.discover_source_stack.1F3528"
-    case appIconImportCancel756F69 = "app.icon.import_cancel.756F69"
-    case appIconImportChooseFileFffaf4 = "app.icon.import_choose_file.FFFAF4"
-    case appIconImportDoc756F69 = "app.icon.import_doc.756F69"
-    case appIconImportDoneFffaf4 = "app.icon.import_done.FFFAF4"
-    case appIconImportFailureC0392B = "app.icon.import_failure.C0392B"
-    case appIconImportInfo756F69 = "app.icon.import_info.756F69"
-    case appIconImportRefresh2D4A3E = "app.icon.import_refresh.2D4A3E"
-    case appIconImportSelectSystem2D4A3E = "app.icon.import_select_system.2D4A3E"
-    case appIconImportSuccess2D4A3E = "app.icon.import_success.2D4A3E"
-    case appIconImportSummaryC0392B = "app.icon.import_summary.C0392B"
-    case appIconImportingHaloE8E2D9 = "app.icon.importing_halo.E8E2D9"
-    case appIconImportingHaloF8F4Ec = "app.icon.importing_halo.F8F4EC"
-    case appIconImportingSpinnerArc2D4A3E = "app.icon.importing_spinner_arc.2D4A3E"
-    case appIconImportingSpinnerTrackE8E2D9 = "app.icon.importing_spinner_track.E8E2D9"
-    case appIconRcAutopage332C25 = "app.icon.rc_autopage.332C25"
-    case appIconRcChevronLeft4D463F = "app.icon.rc_chevron_left.4D463F"
-    case appIconRcChevronRight4D463F = "app.icon.rc_chevron_right.4D463F"
-    case appIconRcDots1F1B17 = "app.icon.rc_dots.1F1B17"
-    case appIconRcHeadphones2F6373 = "app.icon.rc_headphones.2F6373"
-    case appIconRcList2F6373 = "app.icon.rc_list.2F6373"
-    case appIconRcPalette2F6373 = "app.icon.rc_palette.2F6373"
-    case appIconRcReplace332C25 = "app.icon.rc_replace.332C25"
-    case appIconRcSearch332C25 = "app.icon.rc_search.332C25"
-    case appIconRcSettings2F6373 = "app.icon.rc_settings.2F6373"
-    case appIconRcSun2F6373 = "app.icon.rc_sun.2F6373"
-    case appIconRcSwitchHorizontal1F1B17 = "app.icon.rc_switch_horizontal.1F1B17"
-    case appIconReaderAppearanceHeader332C25 = "app.icon.reader_appearance_header.332C25"
-    case appIconReaderAppearanceMakeCheck2F6373 = "app.icon.reader_appearance_make_check.2F6373"
-    case appIconReaderAppearanceMakeChevron857C70 = "app.icon.reader_appearance_make_chevron.857C70"
-    case appIconReaderAppearanceNavActiveFffaf4 = "app.icon.reader_appearance_nav_active.FFFAF4"
-    case appIconReaderAutoFullChevronLeft2F6373 = "app.icon.reader_auto_full_chevron_left.2F6373"
-    case appIconReaderAutoFullChevronRight2F6373 = "app.icon.reader_auto_full_chevron_right.2F6373"
-    case appIconReaderAutoFullClock1F1B17 = "app.icon.reader_auto_full_clock.1F1B17"
-    case appIconReaderAutoFullPlayFffaf4 = "app.icon.reader_auto_full_play.FFFAF4"
-    case appIconReaderAutoFullStop2F6373 = "app.icon.reader_auto_full_stop.2F6373"
-    case appIconReaderAutoStop8C3D36 = "app.icon.reader_auto_stop.8C3D36"
-    case appIconReaderChevronDown41484C = "app.icon.reader_chevron_down.41484C"
-    case appIconReaderChevronDownPrimary2F6373 = "app.icon.reader_chevron_down_primary.2F6373"
-    case appIconReaderChevronRight756F69 = "app.icon.reader_chevron_right.756F69"
-    case appIconReaderControlHeaderChevron2F6373 = "app.icon.reader_control_header_chevron.2F6373"
-    case appIconReaderControlReplaceBack2F6373 = "app.icon.reader_control_replace_back.2F6373"
-    case appIconReaderControlReplaceDelete332C25 = "app.icon.reader_control_replace_delete.332C25"
-    case appIconReaderControlReplaceEdit332C25 = "app.icon.reader_control_replace_edit.332C25"
-    case appIconReaderControlReplaceExport332C25 = "app.icon.reader_control_replace_export.332C25"
-    case appIconReaderControlReplaceHeader332C25 = "app.icon.reader_control_replace_header.332C25"
-    case appIconReaderControlReplaceImport332C25 = "app.icon.reader_control_replace_import.332C25"
-    case appIconReaderDirectoryBack332C25 = "app.icon.reader_directory_back.332C25"
-    case appIconReaderDirectoryBottom2F6373 = "app.icon.reader_directory_bottom.2F6373"
-    case appIconReaderDirectoryDirectory332C25 = "app.icon.reader_directory_directory.332C25"
-    case appIconReaderDirectoryInputSearch5B5046 = "app.icon.reader_directory_input_search.5B5046"
-    case appIconReaderDirectoryListActiveFffaf4 = "app.icon.reader_directory_list_active.FFFAF4"
-    case appIconReaderDirectoryMarkerBookmark5B5046 = "app.icon.reader_directory_marker_bookmark.5B5046"
-    case appIconReaderDirectoryMarkerBookmarkActive2F6373 = "app.icon.reader_directory_marker_bookmark_active.2F6373"
-    case appIconReaderDirectoryMarkerCheck2F6373 = "app.icon.reader_directory_marker_check.2F6373"
-    case appIconReaderDirectoryMarkerDownload5B5046 = "app.icon.reader_directory_marker_download.5B5046"
-    case appIconReaderDirectoryMore332C25 = "app.icon.reader_directory_more.332C25"
-    case appIconReaderDirectorySearch2F6373 = "app.icon.reader_directory_search.2F6373"
-    case appIconReaderDirectorySortAscending2F6373 = "app.icon.reader_directory_sort_ascending.2F6373"
-    case appIconReaderDirectorySortDescending2F6373 = "app.icon.reader_directory_sort_descending.2F6373"
-    case appIconReaderDirectorySwitch332C25 = "app.icon.reader_directory_switch.332C25"
-    case appIconReaderDirectoryTop2F6373 = "app.icon.reader_directory_top.2F6373"
-    case appIconReaderPageBookmarkFilled2F6373 = "app.icon.reader_page_bookmark_filled.2F6373"
-    case appIconReaderQuickBack2F6373 = "app.icon.reader_quick_back.2F6373"
-    case appIconReaderReplaceClose2F6373 = "app.icon.reader_replace_close.2F6373"
-    case appIconReaderReplaceManageFffaf4 = "app.icon.reader_replace_manage.FFFAF4"
-    case appIconReaderReplacePreview332C25 = "app.icon.reader_replace_preview.332C25"
-    case appIconReaderSessionPauseFffaf4 = "app.icon.reader_session_pause.FFFAF4"
-    case appIconReaderSessionPlayFffaf4 = "app.icon.reader_session_play.FFFAF4"
-    case appIconReaderSettingsHeader332C25 = "app.icon.reader_settings_header.332C25"
-    case appIconReaderSettingsNavActiveFffaf4 = "app.icon.reader_settings_nav_active.FFFAF4"
-    case appIconReaderTtsClock2F6373 = "app.icon.reader_tts_clock.2F6373"
-    case appIconReaderTtsHeader332C25 = "app.icon.reader_tts_header.332C25"
-    case appIconReaderTtsHeadphones2F6373 = "app.icon.reader_tts_headphones.2F6373"
-    case appIconReaderTtsMakeClose5B5046 = "app.icon.reader_tts_make_close.5B5046"
-    case appIconReaderTtsMakeEngineCheck2F6373 = "app.icon.reader_tts_make_engine_check.2F6373"
-    case appIconReaderTtsMakeEngineCheckFffcf8 = "app.icon.reader_tts_make_engine_check.FFFCF8"
-    case appIconReaderTtsMakeMinus2F6373 = "app.icon.reader_tts_make_minus.2F6373"
-    case appIconReaderTtsMakeNext332C25 = "app.icon.reader_tts_make_next.332C25"
-    case appIconReaderTtsMakeNextQuick4D463F = "app.icon.reader_tts_make_next_quick.4D463F"
-    case appIconReaderTtsMakePauseFffaf4 = "app.icon.reader_tts_make_pause.FFFAF4"
-    case appIconReaderTtsMakePlayFffaf4 = "app.icon.reader_tts_make_play.FFFAF4"
-    case appIconReaderTtsMakePlus2F6373 = "app.icon.reader_tts_make_plus.2F6373"
-    case appIconReaderTtsMakePrevious332C25 = "app.icon.reader_tts_make_previous.332C25"
-    case appIconReaderTtsMakePreviousQuick4D463F = "app.icon.reader_tts_make_previous_quick.4D463F"
-    case appIconReaderTtsMakeStopA8543A = "app.icon.reader_tts_make_stop.A8543A"
-    case appIconReaderTtsNavActiveFffaf4 = "app.icon.reader_tts_nav_active.FFFAF4"
-    case appIconReaderTtsNext332C25 = "app.icon.reader_tts_next.332C25"
-    case appIconReaderTtsOnlineEngine756F69 = "app.icon.reader_tts_online_engine.756F69"
-    case appIconReaderTtsPrevious332C25 = "app.icon.reader_tts_previous.332C25"
-    case appIconReaderTtsRate2F6373 = "app.icon.reader_tts_rate.2F6373"
-    case appIconReaderTtsSpeedThumb2F6373 = "app.icon.reader_tts_speed_thumb.2F6373"
-    case appIconReaderTtsSpeedThumbFffaf4 = "app.icon.reader_tts_speed_thumb.FFFAF4"
-    case appIconReaderTtsStopFffaf4 = "app.icon.reader_tts_stop.FFFAF4"
-    case appIconReaderTtsSystemEngine1F3528 = "app.icon.reader_tts_system_engine.1F3528"
-    case appIconReaderTtsTimerCycle2F6373 = "app.icon.reader_tts_timer_cycle.2F6373"
-    case appIconRssAdd2D4A3E = "app.icon.rss_add.2D4A3E"
-    case appIconRssBookmark756F69 = "app.icon.rss_bookmark.756F69"
-    case appIconRssBookmarkActive1F3528 = "app.icon.rss_bookmark_active.1F3528"
-    case appIconRssEdit3F372F = "app.icon.rss_edit.3F372F"
-    case appIconRssEmpty1F1B17 = "app.icon.rss_empty.1F1B17"
-    case appIconRssError1F1B17 = "app.icon.rss_error.1F1B17"
-    case appIconRssExternal3F372F = "app.icon.rss_external.3F372F"
-    case appIconRssFilter3F372F = "app.icon.rss_filter.3F372F"
-    case appIconRssFilterChevron3F372F = "app.icon.rss_filter_chevron.3F372F"
-    case appIconRssItemChevron1F1B17 = "app.icon.rss_item_chevron.1F1B17"
-    case appIconRssLink3F372F = "app.icon.rss_link.3F372F"
-    case appIconRssManage756F69 = "app.icon.rss_manage.756F69"
-    case appIconRssManageDeleteAb2E28 = "app.icon.rss_manage_delete.AB2E28"
-    case appIconRssManageEdit1F1B17 = "app.icon.rss_manage_edit.1F1B17"
-    case appIconRssManageViewAll1F1B17 = "app.icon.rss_manage_view_all.1F1B17"
-    case appIconRssRefresh1F3528 = "app.icon.rss_refresh.1F3528"
-    case appIconRssSource1F3528 = "app.icon.rss_source.1F3528"
-    case appIconRssViewAll1F3528 = "app.icon.rss_view_all.1F3528"
-    case appIconSearchClear756F69 = "app.icon.search_clear.756F69"
-    case appIconSearchEmpty756F69 = "app.icon.search_empty.756F69"
-    case appIconSearchEmptyC4Bdb0 = "app.icon.search_empty.C4BDB0"
-    case appIconSearchEmptyCcc5B8 = "app.icon.search_empty.CCC5B8"
-    case appIconSearchEmptyD4Cec2 = "app.icon.search_empty.D4CEC2"
-    case appIconSearchEmptyD8D1C4 = "app.icon.search_empty.D8D1C4"
-    case appIconSearchEmptyE0D9Cc = "app.icon.search_empty.E0D9CC"
-    case appIconSearchEmptyEae4D8 = "app.icon.search_empty.EAE4D8"
-    case appIconSearchEmptyF8F4Ec = "app.icon.search_empty.F8F4EC"
-    case appIconSearchError756F69 = "app.icon.search_error.756F69"
-    case appIconSearchErrorC1C7Cd = "app.icon.search_error.C1C7CD"
-    case appIconSearchErrorF0Ebe1 = "app.icon.search_error.F0EBE1"
-    case appIconSearchMag756F69 = "app.icon.search_mag.756F69"
-    case appIconSettingsGenAnimation2D4A3E = "app.icon.settings_gen_animation.2D4A3E"
-    case appIconSettingsGenBattery2D4A3E = "app.icon.settings_gen_battery.2D4A3E"
-    case appIconSettingsGenCache2D4A3E = "app.icon.settings_gen_cache.2D4A3E"
-    case appIconSettingsGenCrash2D4A3E = "app.icon.settings_gen_crash.2D4A3E"
-    case appIconSettingsGenFile2D4A3E = "app.icon.settings_gen_file.2D4A3E"
-    case appIconSettingsGenLanguage2D4A3E = "app.icon.settings_gen_language.2D4A3E"
-    case appIconSettingsGenNavigation2D4A3E = "app.icon.settings_gen_navigation.2D4A3E"
-    case appIconSettingsGenNotification756F69 = "app.icon.settings_gen_notification.756F69"
-    case appIconSettingsGenRefresh2D4A3E = "app.icon.settings_gen_refresh.2D4A3E"
-    case appIconSettingsGenStartup2D4A3E = "app.icon.settings_gen_startup.2D4A3E"
-    case appIconSettingsGenTapTop2D4A3E = "app.icon.settings_gen_tap_top.2D4A3E"
-    case appIconSettingsGenTheme2D4A3E = "app.icon.settings_gen_theme.2D4A3E"
-    case appIconSettingsResetDefaultsD62222 = "app.icon.settings_reset_defaults.D62222"
-    case appIconSettingsRowAbout2D4A3E = "app.icon.settings_row_about.2D4A3E"
-    case appIconSettingsRowDownload2D4A3E = "app.icon.settings_row_download.2D4A3E"
-    case appIconSettingsRowGeneral2D4A3E = "app.icon.settings_row_general.2D4A3E"
-    case appIconSettingsRowShelfSearch2D4A3E = "app.icon.settings_row_shelf_search.2D4A3E"
-    case appIconSettingsRowSource2D4A3E = "app.icon.settings_row_source.2D4A3E"
-    case appIconSettingsRowSync2D4A3E = "app.icon.settings_row_sync.2D4A3E"
-    case appIconSettingsSelectCheck2D4A3E = "app.icon.settings_select_check.2D4A3E"
-    case appIconSourceAddFffaf4 = "app.icon.source_add.FFFAF4"
-    case appIconSourceGroupChevron5B5046 = "app.icon.source_group_chevron.5B5046"
-    case appIconSourceGroupFolder2D4A3E = "app.icon.source_group_folder.2D4A3E"
-    case appIconSourceSwitchClose332C25 = "app.icon.source_switch_close.332C25"
-    case appIconSyncAccount2D4A3E = "app.icon.sync_account.2D4A3E"
-    case appIconSyncBackupPassword2D4A3E = "app.icon.sync_backup_password.2D4A3E"
-    case appIconSyncPassword2D4A3E = "app.icon.sync_password.2D4A3E"
-    case appIconSyncScopeChevron41484C = "app.icon.sync_scope_chevron.41484C"
-    case appIconSyncServer2D4A3E = "app.icon.sync_server.2D4A3E"
     case appImportFormatArchive = "app.import.formatArchive"
     case appImportFormatEpub = "app.import.formatEpub"
     case appImportFormatText = "app.import.formatText"
@@ -554,11 +357,28 @@ public enum ReaderAppRole: String, CaseIterable, Sendable {
     case appToggleInactiveTrack = "app.toggle.inactiveTrack"
     case appToggleOffTrack = "app.toggle.offTrack"
     case appToggleThumb = "app.toggle.thumb"
+    case appTtsActionShadow = "app.tts.actionShadow"
+    case appTtsBackdropEnd = "app.tts.backdropEnd"
+    case appTtsBackdropStart = "app.tts.backdropStart"
+    case appTtsBadgeActiveSurface = "app.tts.badgeActiveSurface"
+    case appTtsCardBorder = "app.tts.cardBorder"
+    case appTtsCardTopHighlight = "app.tts.cardTopHighlight"
     case appTtsError = "app.tts.error"
+    case appTtsIdleIndicator = "app.tts.idleIndicator"
+    case appTtsManageBorder = "app.tts.manageBorder"
     case appTtsOffTrack = "app.tts.offTrack"
     case appTtsOnPrimary = "app.tts.onPrimary"
     case appTtsPlayback = "app.tts.playback"
+    case appTtsRowDivider = "app.tts.rowDivider"
+    case appTtsSectionDividerStrong = "app.tts.sectionDividerStrong"
+    case appTtsTabSelectedSurface = "app.tts.tabSelectedSurface"
+    case appTtsTabSurface = "app.tts.tabSurface"
     case appTtsThumb = "app.tts.thumb"
+    case appTtsThumbShadow = "app.tts.thumbShadow"
+    case appTtsToggleOffTrack = "app.tts.toggleOffTrack"
+    case appTtsTransportHighlight = "app.tts.transportHighlight"
+    case appTtsTransportShadow = "app.tts.transportShadow"
+    case appTtsVoiceBadgeSurface = "app.tts.voiceBadgeSurface"
     case appWebAction = "app.web.action"
     case appWebInk = "app.web.ink"
     case appWebMuted = "app.web.muted"
@@ -592,7 +412,7 @@ public extension ReaderAppRole {
     /// Day-scheme packed ARGB.
     var day: UInt32 {
         switch self {
-        case .tokAccent: return 0xFFB86B2B
+        case .tokAccent: return 0xFF96521B
         case .tokActionDivider: return 0x475C4F3F
         case .tokBorder: return 0x475C4F3F
         case .tokBottomBg: return 0xFFFBF2EB
@@ -621,9 +441,9 @@ public extension ReaderAppRole {
         case .tokLineStrong: return 0x475C4F3F
         case .tokMessageBorder: return 0xFFE7E4DB
         case .tokMessageDanger: return 0xFFC94835
-        case .tokMessageFeedback: return 0xF5294C3E
+        case .tokMessageFeedback: return 0xFF1F3D31
         case .tokMessageFeedbackBorder: return 0x29294C3E
-        case .tokMessageFeedbackInk: return 0xFFF9F6EF
+        case .tokMessageFeedbackInk: return 0xFFFAF7F0
         case .tokMessageFeedbackMark: return 0xFFE7F1EA
         case .tokMessageFeedbackMarkInk: return 0xFF294C3E
         case .tokMessageInk: return 0xFF252A24
@@ -649,7 +469,7 @@ public extension ReaderAppRole {
         case .tokReadCardEmphasis: return 0xFFEDF4F0
         case .tokReadCircle: return 0x171F3D31
         case .tokReadClayDot: return 0x1FB86B2B
-        case .tokReadClaySq: return 0xFFB86B2B
+        case .tokReadClaySq: return 0xFF96521B
         case .tokReadDisabledBg: return 0xFFF5EFE6
         case .tokReadElevated: return 0xFFFFFCF8
         case .tokReadHandle: return 0xFFB9AD9F
@@ -721,8 +541,9 @@ public extension ReaderAppRole {
         case .appAppearanceSelectOpenFill: return 0x171F3D31
         case .appAppearanceSelectSelected: return 0xB8EEE6DB
         case .appAppearanceSelectSurface: return 0xFFFFFDF9
+        case .appAutoPageStopInk: return 0xFF8C3D36
         case .appBookmarkEmptyAction: return 0xFFFAF7F0
-        case .appBookmarkExcerptAccent: return 0xFFB86B2B
+        case .appBookmarkExcerptAccent: return 0xFF96521B
         case .appBookshelfSheetSurface: return 0xFFFFFDF9
         case .appBorderContentCard: return 0xFFDCD2C0
         case .appBorderControl: return 0x475C4F3F
@@ -744,41 +565,31 @@ public extension ReaderAppRole {
         case .appChromeRaisedShadowNear: return 0x0F3F311D
         case .appControlItemInk: return 0xFF332C25
         case .appControlOnPrimary: return 0xFFFAF7F0
-        case .appControlPaint172F6373: return 0x171F3D31
-        case .appControlPaint1A2F6373: return 0x1A1F3D31
-        case .appControlPaint212F6373: return 0x211F3D31
-        case .appControlPaint299B8466: return 0x299B8466
-        case .appControlPaint2E9B8466: return 0x2E9B8466
-        case .appControlPaint332C25: return 0xFF332C25
-        case .appControlPaint33Ffffff: return 0x33FFFFFF
-        case .appControlPaint382F2314: return 0x382F2314
-        case .appControlPaint472F6373: return 0x471F3D31
-        case .appControlPaint4D2F6373: return 0x4D1F3D31
-        case .appControlPaint5B5046: return 0xFF5B5046
-        case .appControlPaint5C2F6373: return 0x5C1F3D31
-        case .appControlPaint66B4A697: return 0x66B4A697
-        case .appControlPaint8C3D36: return 0xFF8C3D36
-        case .appControlPaint99Fff8Ef: return 0x99FFF8EF
-        case .appControlPaint99Ffffff: return 0x99FFFFFF
-        case .appControlPaintB4A697: return 0xFFB4A697
-        case .appControlPaintC6Bfb2: return 0xFFC6BFB2
-        case .appControlPaintF6Ecdd: return 0xFFF6ECDD
-        case .appControlPaintFffaf4: return 0xFFFFFAF4
-        case .appCoverBorder: return 0x295C4F3F
-        case .appCoverComicSurfaceEnd: return 0xFFF6F2EA
-        case .appCoverComicSurfaceStart: return 0xFFFFFDF9
+        case .appCoverBorder: return 0x2B524434
+        case .appCoverComicBorder: return 0x38FFEBD2
+        case .appCoverComicMetaInk: return 0xD6FAF7F0
+        case .appCoverComicRule: return 0x3DFAF7F0
+        case .appCoverComicSurfaceEnd: return 0xFF6E3D1D
+        case .appCoverComicSurfaceStart: return 0xFF7D4622
+        case .appCoverComicTitleInk: return 0xFFFAF7F0
+        case .appCoverComicTopRule: return 0xFFD99452
+        case .appCoverComicWatermark: return 0x22FFF8EE
         case .appCoverDefaultProgressInk: return 0xFF1F3D31
         case .appCoverDefaultProgressTrack: return 0x381F3D31
         case .appCoverFallbackMask: return 0x2E41484C
         case .appCoverNovelSpineEnd: return 0xFF1F3D31
         case .appCoverNovelSpineStart: return 0xFF2A5242
-        case .appCoverNovelSurfaceEnd: return 0xFFEDE5D7
-        case .appCoverNovelSurfaceStart: return 0xFFFBF8F1
+        case .appCoverNovelSurfaceEnd: return 0xFFF4EFE5
+        case .appCoverNovelSurfaceStart: return 0xFFFAF8F2
+        case .appCoverNovelTopRule: return 0xFF1F3D31
+        case .appCoverNovelWatermark: return 0x181F3D31
         case .appCoverPlaceholder: return 0xFFE4E0D8
         case .appCoverProgressPillBg: return 0xC7121413
         case .appCoverProgressPillBorder: return 0x33FFFFFF
         case .appCoverProgressPillInk: return 0xFFF5F0E6
         case .appCoverProgressPillTrack: return 0x47FFFFFF
+        case .appCoverSpineHighlight: return 0x80FFFFFF
+        case .appCoverSpineShadow: return 0x1C1C1610
         case .appDetailFooterFadeSoft: return 0xF5ECE5D8
         case .appDetailFooterFadeSolid: return 0xFFECE5D8
         case .appDetailFooterFadeTransparent: return 0x00ECE5D8
@@ -800,194 +611,6 @@ public extension ReaderAppRole {
         case .appHeaderVeilBorder: return 0x2E5C4F3F
         case .appHeaderVeilSurface: return 0xEBFFFFFF
         case .appHeaderVeilSurfaceScrolled: return 0xF2FFFFFF
-        case .appIconBookDetailBack1F1B17: return 0xFF1F1B17
-        case .appIconBookDetailDirectory1F3528: return 0xFF1F3D31
-        case .appIconBookshelfCompassActiveFffaf4: return 0xFFFFFAF4
-        case .appIconBookshelfCompassOutline756F69: return 0xFF756F69
-        case .appIconBookshelfEmptyLibrary1F1B17: return 0xFF1F1B17
-        case .appIconBookshelfFilter756F69: return 0xFF756F69
-        case .appIconBookshelfFilterActive2D4A3E: return 0xFF1F3D31
-        case .appIconBookshelfGrid2D4A3E: return 0xFF1F3D31
-        case .appIconBookshelfGridOutline756F69: return 0xFF756F69
-        case .appIconBookshelfLibraryActiveFffaf4: return 0xFFFAF7F0
-        case .appIconBookshelfLibraryOutline756F69: return 0xFF635D55
-        case .appIconBookshelfList756F69: return 0xFF756F69
-        case .appIconBookshelfListActive2D4A3E: return 0xFF1F3D31
-        case .appIconBookshelfMore1F1B17: return 0xFF1F1B17
-        case .appIconBookshelfMoreF8F4Ec: return 0xFFF8F4EC
-        case .appIconBookshelfMoreBatch1F1B17: return 0xFF1F1B17
-        case .appIconBookshelfMoreDownload1F1B17: return 0xFF1F1B17
-        case .appIconBookshelfMoreImport1F1B17: return 0xFF1F1B17
-        case .appIconBookshelfMoreSettings1F1B17: return 0xFF1F1B17
-        case .appIconBookshelfMoreUpdate1F1B17: return 0xFF1F1B17
-        case .appIconBookshelfMultiselectTrashD7473E: return 0xFFD7473E
-        case .appIconBookshelfRssActiveFffaf4: return 0xFFFFFAF4
-        case .appIconBookshelfRssOutline756F69: return 0xFF756F69
-        case .appIconBookshelfSearch1F1B17: return 0xFF1F1B17
-        case .appIconBookshelfSettings756F69: return 0xFF756F69
-        case .appIconBookshelfSettingsActiveFffaf4: return 0xFFFAF7F0
-        case .appIconBookshelfSettingsOutline756F69: return 0xFF635D55
-        case .appIconDiscoverApplyFfffff: return 0xFFFFFFFF
-        case .appIconDiscoverFilter3F372F: return 0xFF3F372F
-        case .appIconDiscoverFilterChevron3F372F: return 0xFF3F372F
-        case .appIconDiscoverRefresh1F1B17: return 0xFF1F1B17
-        case .appIconDiscoverSourceChevron1F1B17: return 0xFF1F1B17
-        case .appIconDiscoverSourceStack1F3528: return 0xFF1F3D31
-        case .appIconImportCancel756F69: return 0xFF756F69
-        case .appIconImportChooseFileFffaf4: return 0xFFFFFAF4
-        case .appIconImportDoc756F69: return 0xFF756F69
-        case .appIconImportDoneFffaf4: return 0xFFFFFAF4
-        case .appIconImportFailureC0392B: return 0xFFC0392B
-        case .appIconImportInfo756F69: return 0xFF756F69
-        case .appIconImportRefresh2D4A3E: return 0xFF1F3D31
-        case .appIconImportSelectSystem2D4A3E: return 0xFF1F3D31
-        case .appIconImportSuccess2D4A3E: return 0xFF1F3D31
-        case .appIconImportSummaryC0392B: return 0xFFC0392B
-        case .appIconImportingHaloE8E2D9: return 0xFFE8E2D9
-        case .appIconImportingHaloF8F4Ec: return 0xFFF8F4EC
-        case .appIconImportingSpinnerArc2D4A3E: return 0xFF1F3D31
-        case .appIconImportingSpinnerTrackE8E2D9: return 0xFFE8E2D9
-        case .appIconRcAutopage332C25: return 0xFF1F3D31
-        case .appIconRcChevronLeft4D463F: return 0xFF4D463F
-        case .appIconRcChevronRight4D463F: return 0xFF4D463F
-        case .appIconRcDots1F1B17: return 0xFF1F1B17
-        case .appIconRcHeadphones2F6373: return 0xFF1F3D31
-        case .appIconRcList2F6373: return 0xFF1F3D31
-        case .appIconRcPalette2F6373: return 0xFF1F3D31
-        case .appIconRcReplace332C25: return 0xFF332C25
-        case .appIconRcSearch332C25: return 0xFF332C25
-        case .appIconRcSettings2F6373: return 0xFF1F3D31
-        case .appIconRcSun2F6373: return 0xFF1F3D31
-        case .appIconRcSwitchHorizontal1F1B17: return 0xFF1F1B17
-        case .appIconReaderAppearanceHeader332C25: return 0xFF332C25
-        case .appIconReaderAppearanceMakeCheck2F6373: return 0xFF1F3D31
-        case .appIconReaderAppearanceMakeChevron857C70: return 0xFF857C70
-        case .appIconReaderAppearanceNavActiveFffaf4: return 0xFFFAF7F0
-        case .appIconReaderAutoFullChevronLeft2F6373: return 0xFF1F3D31
-        case .appIconReaderAutoFullChevronRight2F6373: return 0xFF1F3D31
-        case .appIconReaderAutoFullClock1F1B17: return 0xFF1F1B17
-        case .appIconReaderAutoFullPlayFffaf4: return 0xFFFAF7F0
-        case .appIconReaderAutoFullStop2F6373: return 0xFF1F3D31
-        case .appIconReaderAutoStop8C3D36: return 0xFFB83B32
-        case .appIconReaderChevronDown41484C: return 0xFF41484C
-        case .appIconReaderChevronDownPrimary2F6373: return 0xFF1F3D31
-        case .appIconReaderChevronRight756F69: return 0xFF756F69
-        case .appIconReaderControlHeaderChevron2F6373: return 0xFF1F3D31
-        case .appIconReaderControlReplaceBack2F6373: return 0xFF1F3D31
-        case .appIconReaderControlReplaceDelete332C25: return 0xFF332C25
-        case .appIconReaderControlReplaceEdit332C25: return 0xFF332C25
-        case .appIconReaderControlReplaceExport332C25: return 0xFF332C25
-        case .appIconReaderControlReplaceHeader332C25: return 0xFF332C25
-        case .appIconReaderControlReplaceImport332C25: return 0xFF332C25
-        case .appIconReaderDirectoryBack332C25: return 0xFF332C25
-        case .appIconReaderDirectoryBottom2F6373: return 0xFF1F3D31
-        case .appIconReaderDirectoryDirectory332C25: return 0xFF332C25
-        case .appIconReaderDirectoryInputSearch5B5046: return 0xFF5B5046
-        case .appIconReaderDirectoryListActiveFffaf4: return 0xFFFAF7F0
-        case .appIconReaderDirectoryMarkerBookmark5B5046: return 0xFF5B5046
-        case .appIconReaderDirectoryMarkerBookmarkActive2F6373: return 0xFFB86B2B
-        case .appIconReaderDirectoryMarkerCheck2F6373: return 0xFF1F3D31
-        case .appIconReaderDirectoryMarkerDownload5B5046: return 0xFF5B5046
-        case .appIconReaderDirectoryMore332C25: return 0xFF332C25
-        case .appIconReaderDirectorySearch2F6373: return 0xFF1F3D31
-        case .appIconReaderDirectorySortAscending2F6373: return 0xFF1F3D31
-        case .appIconReaderDirectorySortDescending2F6373: return 0xFF1F3D31
-        case .appIconReaderDirectorySwitch332C25: return 0xFF332C25
-        case .appIconReaderDirectoryTop2F6373: return 0xFF1F3D31
-        case .appIconReaderPageBookmarkFilled2F6373: return 0xFF1F3D31
-        case .appIconReaderQuickBack2F6373: return 0xFF1F3D31
-        case .appIconReaderReplaceClose2F6373: return 0xFF1F3D31
-        case .appIconReaderReplaceManageFffaf4: return 0xFFFAF7F0
-        case .appIconReaderReplacePreview332C25: return 0xFF332C25
-        case .appIconReaderSessionPauseFffaf4: return 0xFFFFFAF4
-        case .appIconReaderSessionPlayFffaf4: return 0xFFFFFAF4
-        case .appIconReaderSettingsHeader332C25: return 0xFF332C25
-        case .appIconReaderSettingsNavActiveFffaf4: return 0xFFFAF7F0
-        case .appIconReaderTtsClock2F6373: return 0xFF1F3D31
-        case .appIconReaderTtsHeader332C25: return 0xFF332C25
-        case .appIconReaderTtsHeadphones2F6373: return 0xFF1F3D31
-        case .appIconReaderTtsMakeClose5B5046: return 0xFF5B5046
-        case .appIconReaderTtsMakeEngineCheck2F6373: return 0xFF1F3D31
-        case .appIconReaderTtsMakeEngineCheckFffcf8: return 0xFFFAF7F0
-        case .appIconReaderTtsMakeMinus2F6373: return 0xFF1F3D31
-        case .appIconReaderTtsMakeNext332C25: return 0xFF332C25
-        case .appIconReaderTtsMakeNextQuick4D463F: return 0xFF4D463F
-        case .appIconReaderTtsMakePauseFffaf4: return 0xFFFAF7F0
-        case .appIconReaderTtsMakePlayFffaf4: return 0xFFFAF7F0
-        case .appIconReaderTtsMakePlus2F6373: return 0xFF1F3D31
-        case .appIconReaderTtsMakePrevious332C25: return 0xFF332C25
-        case .appIconReaderTtsMakePreviousQuick4D463F: return 0xFF4D463F
-        case .appIconReaderTtsMakeStopA8543A: return 0xFFB83B32
-        case .appIconReaderTtsNavActiveFffaf4: return 0xFFFAF7F0
-        case .appIconReaderTtsNext332C25: return 0xFF332C25
-        case .appIconReaderTtsOnlineEngine756F69: return 0xFF756F69
-        case .appIconReaderTtsPrevious332C25: return 0xFF332C25
-        case .appIconReaderTtsRate2F6373: return 0xFF1F3D31
-        case .appIconReaderTtsSpeedThumb2F6373: return 0xFF1F3D31
-        case .appIconReaderTtsSpeedThumbFffaf4: return 0xFFFAF7F0
-        case .appIconReaderTtsStopFffaf4: return 0xFFFAF7F0
-        case .appIconReaderTtsSystemEngine1F3528: return 0xFF1F3D31
-        case .appIconReaderTtsTimerCycle2F6373: return 0xFF1F3D31
-        case .appIconRssAdd2D4A3E: return 0xFF1F3D31
-        case .appIconRssBookmark756F69: return 0xFF756F69
-        case .appIconRssBookmarkActive1F3528: return 0xFF1F3D31
-        case .appIconRssEdit3F372F: return 0xFF1F3D31
-        case .appIconRssEmpty1F1B17: return 0xFF1F1B17
-        case .appIconRssError1F1B17: return 0xFF1F1B17
-        case .appIconRssExternal3F372F: return 0xFF3F372F
-        case .appIconRssFilter3F372F: return 0xFF3F372F
-        case .appIconRssFilterChevron3F372F: return 0xFF3F372F
-        case .appIconRssItemChevron1F1B17: return 0xFF1F1B17
-        case .appIconRssLink3F372F: return 0xFF3F372F
-        case .appIconRssManage756F69: return 0xFF756F69
-        case .appIconRssManageDeleteAb2E28: return 0xFFB83B32
-        case .appIconRssManageEdit1F1B17: return 0xFF1F1B17
-        case .appIconRssManageViewAll1F1B17: return 0xFF1F1B17
-        case .appIconRssRefresh1F3528: return 0xFF1F3D31
-        case .appIconRssSource1F3528: return 0xFF1F3D31
-        case .appIconRssViewAll1F3528: return 0xFF1F3D31
-        case .appIconSearchClear756F69: return 0xFF756F69
-        case .appIconSearchEmpty756F69: return 0xFF756F69
-        case .appIconSearchEmptyC4Bdb0: return 0xFFC4BDB0
-        case .appIconSearchEmptyCcc5B8: return 0xFFCCC5B8
-        case .appIconSearchEmptyD4Cec2: return 0xFFD4CEC2
-        case .appIconSearchEmptyD8D1C4: return 0xFFD8D1C4
-        case .appIconSearchEmptyE0D9Cc: return 0xFFE0D9CC
-        case .appIconSearchEmptyEae4D8: return 0xFFEAE4D8
-        case .appIconSearchEmptyF8F4Ec: return 0xFFF8F4EC
-        case .appIconSearchError756F69: return 0xFF756F69
-        case .appIconSearchErrorC1C7Cd: return 0xFFC1C7CD
-        case .appIconSearchErrorF0Ebe1: return 0xFFF0EBE1
-        case .appIconSearchMag756F69: return 0xFF756F69
-        case .appIconSettingsGenAnimation2D4A3E: return 0xFF1F3D31
-        case .appIconSettingsGenBattery2D4A3E: return 0xFF1F3D31
-        case .appIconSettingsGenCache2D4A3E: return 0xFF1F3D31
-        case .appIconSettingsGenCrash2D4A3E: return 0xFF1F3D31
-        case .appIconSettingsGenFile2D4A3E: return 0xFF1F3D31
-        case .appIconSettingsGenLanguage2D4A3E: return 0xFF1F3D31
-        case .appIconSettingsGenNavigation2D4A3E: return 0xFF1F3D31
-        case .appIconSettingsGenNotification756F69: return 0xFF756F69
-        case .appIconSettingsGenRefresh2D4A3E: return 0xFF1F3D31
-        case .appIconSettingsGenStartup2D4A3E: return 0xFF1F3D31
-        case .appIconSettingsGenTapTop2D4A3E: return 0xFF1F3D31
-        case .appIconSettingsGenTheme2D4A3E: return 0xFF1F3D31
-        case .appIconSettingsResetDefaultsD62222: return 0xFFB83B32
-        case .appIconSettingsRowAbout2D4A3E: return 0xFF1F3D31
-        case .appIconSettingsRowDownload2D4A3E: return 0xFF1F3D31
-        case .appIconSettingsRowGeneral2D4A3E: return 0xFF1F3D31
-        case .appIconSettingsRowShelfSearch2D4A3E: return 0xFF1F3D31
-        case .appIconSettingsRowSource2D4A3E: return 0xFF1F3D31
-        case .appIconSettingsRowSync2D4A3E: return 0xFF1F3D31
-        case .appIconSettingsSelectCheck2D4A3E: return 0xFF1F3D31
-        case .appIconSourceAddFffaf4: return 0xFFFAF7F0
-        case .appIconSourceGroupChevron5B5046: return 0xFF5B5046
-        case .appIconSourceGroupFolder2D4A3E: return 0xFF1F3D31
-        case .appIconSourceSwitchClose332C25: return 0xFF332C25
-        case .appIconSyncAccount2D4A3E: return 0xFF1F3D31
-        case .appIconSyncBackupPassword2D4A3E: return 0xFF1F3D31
-        case .appIconSyncPassword2D4A3E: return 0xFF1F3D31
-        case .appIconSyncScopeChevron41484C: return 0xFF41484C
-        case .appIconSyncServer2D4A3E: return 0xFF1F3D31
         case .appImportFormatArchive: return 0xFF6A4F7A
         case .appImportFormatEpub: return 0xFF7A5A38
         case .appImportFormatText: return 0xFF5A4A2A
@@ -1026,7 +649,7 @@ public extension ReaderAppRole {
         case .appSearchPanelBorder: return 0x475C4F3F
         case .appSearchPanelShadow: return 0x14261E14
         case .appSearchPanelSurface: return 0xFFF9F6F0
-        case .appSearchPartialStatus: return 0xFFB87424
+        case .appSearchPartialStatus: return 0xFF945912
         case .appSearchPassiveText: return 0xFF635D55
         case .appSearchPlaceholder: return 0xFF635D55
         case .appSearchPlaceholderTranslucent: return 0x801F1B17
@@ -1068,7 +691,7 @@ public extension ReaderAppRole {
         case .appSourceSwitchGood: return 0xFF2E6F52
         case .appSourceSwitchLatencyError: return 0xFFB83B32
         case .appSourceSwitchSelectedRow: return 0x171F3D31
-        case .appSourceSwitchSlow: return 0xFFB87424
+        case .appSourceSwitchSlow: return 0xFF945912
         case .appSourceUiBorder: return 0x475C4F3F
         case .appSourceUiDanger: return 0xFFB83B32
         case .appSourceUiDangerSurface: return 0x1AB83B32
@@ -1093,7 +716,7 @@ public extension ReaderAppRole {
         case .appStatusAvailableDot: return 0xFF2E6F52
         case .appStatusCheckError: return 0xFFB83B32
         case .appStatusCheckErrorSoft: return 0x1AB83B32
-        case .appStatusCheckWarning: return 0xFFB87424
+        case .appStatusCheckWarning: return 0xFF945912
         case .appStatusFailureSurface: return 0x1AB83B32
         case .appStatusGood: return 0xFF2E6F52
         case .appStatusGoodSoft: return 0x1C2E6F52
@@ -1102,7 +725,7 @@ public extension ReaderAppRole {
         case .appStatusMutedSoft: return 0x1F8C8276
         case .appStatusSealSoft: return 0x1FB86B2B
         case .appStatusSuccessSurface: return 0x1C2E6F52
-        case .appStatusWarning: return 0xFFB87424
+        case .appStatusWarning: return 0xFF945912
         case .appStatusWarningSoft: return 0x1FB87424
         case .appSurfaceChapterSection: return 0xEBFFFCF8
         case .appSurfaceDangerCard: return 0xE0FFFFFF
@@ -1123,14 +746,14 @@ public extension ReaderAppRole {
         case .appSyncBadgeSurface: return 0xFFEEE7DB
         case .appSyncGhostBorder: return 0x38236179
         case .appSyncGhostSurface: return 0x14236179
-        case .appTextEmptyHint: return 0xFF928B80
+        case .appTextEmptyHint: return 0xFF6D665C
         case .appTextFeedMeta: return 0xFF6F655D
         case .appTextFeedTab: return 0xFF564D44
         case .appTextFilter: return 0xFF1D1B18
         case .appTextHeading: return 0xFF1D1B18
         case .appTextOnAccent: return 0xFFFAF7F0
         case .appTextSecondary: return 0xFF635D55
-        case .appTextSubtle: return 0xFF928B80
+        case .appTextSubtle: return 0xFF6D665C
         case .appTextSummary: return 0xFF635D55
         case .appTextSyncBadge: return 0xFF243D30
         case .appTextSyncHeading: return 0xFF1A1612
@@ -1139,11 +762,28 @@ public extension ReaderAppRole {
         case .appToggleInactiveTrack: return 0x385C4F3F
         case .appToggleOffTrack: return 0x385C4F3F
         case .appToggleThumb: return 0xFFFFFDF9
+        case .appTtsActionShadow: return 0x471F3D31
+        case .appTtsBackdropEnd: return 0xFFF6ECDD
+        case .appTtsBackdropStart: return 0xFFFFFAF4
+        case .appTtsBadgeActiveSurface: return 0x1A1F3D31
+        case .appTtsCardBorder: return 0x66B4A697
+        case .appTtsCardTopHighlight: return 0x99FFFFFF
         case .appTtsError: return 0xFFB83B32
+        case .appTtsIdleIndicator: return 0xFFB4A697
+        case .appTtsManageBorder: return 0x4D1F3D31
         case .appTtsOffTrack: return 0x385C4F3F
         case .appTtsOnPrimary: return 0xFFFAF7F0
         case .appTtsPlayback: return 0xFF1F3D31
+        case .appTtsRowDivider: return 0x2E9B8466
+        case .appTtsSectionDividerStrong: return 0x299B8466
+        case .appTtsTabSelectedSurface: return 0x171F3D31
+        case .appTtsTabSurface: return 0x99FFF8EF
         case .appTtsThumb: return 0xFFFFFDF9
+        case .appTtsThumbShadow: return 0x382F2314
+        case .appTtsToggleOffTrack: return 0xFFC6BFB2
+        case .appTtsTransportHighlight: return 0x33FFFFFF
+        case .appTtsTransportShadow: return 0x5C1F3D31
+        case .appTtsVoiceBadgeSurface: return 0x211F3D31
         case .appWebAction: return 0xFF1F3D31
         case .appWebInk: return 0xFF2C2520
         case .appWebMuted: return 0xFF8A7B6B
@@ -1175,10 +815,10 @@ public extension ReaderAppRole {
         case .tokDownloadPaper: return 0xFF0F1110
         case .tokDownloadScrim: return 0x94000000
         case .tokDownloadShadow: return 0x3D000000
-        case .tokDownloadSoft: return 0xFF1B1F1C
+        case .tokDownloadSoft: return 0xFF131614
         case .tokDownloadSoftGreen: return 0x247BB094
         case .tokDownloadSurface: return 0xFF1B1F1C
-        case .tokFieldSurface: return 0xFF1B1F1C
+        case .tokFieldSurface: return 0xFF131614
         case .tokGreen: return 0xFF7BB094
         case .tokInk: return 0xFFECE8E0
         case .tokLine: return 0x17ECE8E0
@@ -1186,11 +826,11 @@ public extension ReaderAppRole {
         case .tokLineStrong: return 0x3DECE8E0
         case .tokMessageBorder: return 0xFF495044
         case .tokMessageDanger: return 0xFFFFB1A2
-        case .tokMessageFeedback: return 0xFF334C40
+        case .tokMessageFeedback: return 0xFF7BB094
         case .tokMessageFeedbackBorder: return 0xFF567563
-        case .tokMessageFeedbackInk: return 0xFFF5F3EA
-        case .tokMessageFeedbackMark: return 0xFFC8DFCD
-        case .tokMessageFeedbackMarkInk: return 0xFF294C3E
+        case .tokMessageFeedbackInk: return 0xFF111B16
+        case .tokMessageFeedbackMark: return 0xFF111B16
+        case .tokMessageFeedbackMarkInk: return 0xFF7BB094
         case .tokMessageInk: return 0xFFECEEE7
         case .tokMessageMuted: return 0xFFBBC0B3
         case .tokMessageNotice: return 0xFFD4E2D1
@@ -1245,7 +885,7 @@ public extension ReaderAppRole {
         case .tokSsWindowBorder: return 0x1FECE8E0
         case .tokSurface: return 0xFF0F1110
         case .tokSurfaceElevated: return 0xFF272C28
-        case .tokSurfaceField: return 0xFF1B1F1C
+        case .tokSurfaceField: return 0xFF131614
         case .tokSurfacePanel: return 0xFF2C322E
         case .tokSurfacePanelSoft: return 0xFF1C201D
         case .tokSurfaceSolid: return 0xFF272C28
@@ -1276,7 +916,7 @@ public extension ReaderAppRole {
         case .appActionDestructiveSoft: return 0x24E0645A
         case .appActionFill: return 0xFF7BB094
         case .appActionNativeDestructive: return 0xFFE0645A
-        case .appActionOnDanger: return 0xFFFFFDF9
+        case .appActionOnDanger: return 0xFF1A0E0D
         case .appActionStop: return 0xFFE0645A
         case .appAppearanceLayoutBorder: return 0x1FECE8E0
         case .appAppearanceLayoutCaption: return 0xFF747067
@@ -1286,6 +926,7 @@ public extension ReaderAppRole {
         case .appAppearanceSelectOpenFill: return 0x247BB094
         case .appAppearanceSelectSelected: return 0xFF4B433B
         case .appAppearanceSelectSurface: return 0xFF272C28
+        case .appAutoPageStopInk: return 0xFFF08B7E
         case .appBookmarkEmptyAction: return 0xFF111B16
         case .appBookmarkExcerptAccent: return 0xFFD99452
         case .appBookshelfSheetSurface: return 0xFF272C28
@@ -1309,41 +950,31 @@ public extension ReaderAppRole {
         case .appChromeRaisedShadowNear: return 0x1F000000
         case .appControlItemInk: return 0xFFECE8E0
         case .appControlOnPrimary: return 0xFF111B16
-        case .appControlPaint172F6373: return 0x177BB094
-        case .appControlPaint1A2F6373: return 0x1A7BB094
-        case .appControlPaint212F6373: return 0x217BB094
-        case .appControlPaint299B8466: return 0x29564D43
-        case .appControlPaint2E9B8466: return 0x2E564D43
-        case .appControlPaint332C25: return 0xFFECE8E0
-        case .appControlPaint33Ffffff: return 0x333C3630
-        case .appControlPaint382F2314: return 0x38000000
-        case .appControlPaint472F6373: return 0x477BB094
-        case .appControlPaint4D2F6373: return 0x4D7BB094
-        case .appControlPaint5B5046: return 0xFFA6A196
-        case .appControlPaint5C2F6373: return 0x5C7BB094
-        case .appControlPaint66B4A697: return 0x665C5146
-        case .appControlPaint8C3D36: return 0xFFF08B7E
-        case .appControlPaint99Fff8Ef: return 0x99332D27
-        case .appControlPaint99Ffffff: return 0x993C3630
-        case .appControlPaintB4A697: return 0xFF9E9180
-        case .appControlPaintC6Bfb2: return 0xFF696055
-        case .appControlPaintF6Ecdd: return 0xFF25211D
-        case .appControlPaintFffaf4: return 0xFF302B25
-        case .appCoverBorder: return 0x38ECE8E0
-        case .appCoverComicSurfaceEnd: return 0xFF242925
-        case .appCoverComicSurfaceStart: return 0xFF2D332E
+        case .appCoverBorder: return 0x2BECE8E0
+        case .appCoverComicBorder: return 0x3DFFEBD2
+        case .appCoverComicMetaInk: return 0xD6FAF7F0
+        case .appCoverComicRule: return 0x3DFAF7F0
+        case .appCoverComicSurfaceEnd: return 0xFF4E2D17
+        case .appCoverComicSurfaceStart: return 0xFF5B351B
+        case .appCoverComicTitleInk: return 0xFFFAF7F0
+        case .appCoverComicTopRule: return 0xFFE0A160
+        case .appCoverComicWatermark: return 0x22FFF8EE
         case .appCoverDefaultProgressInk: return 0xFF8BC0A3
         case .appCoverDefaultProgressTrack: return 0x408BC0A3
         case .appCoverFallbackMask: return 0x2EEADFCE
         case .appCoverNovelSpineEnd: return 0xFF264035
         case .appCoverNovelSpineStart: return 0xFF37594A
-        case .appCoverNovelSurfaceEnd: return 0xFF27241F
-        case .appCoverNovelSurfaceStart: return 0xFF322E28
+        case .appCoverNovelSurfaceEnd: return 0xFF1F2421
+        case .appCoverNovelSurfaceStart: return 0xFF232825
+        case .appCoverNovelTopRule: return 0xFF7BB094
+        case .appCoverNovelWatermark: return 0x1F7BB094
         case .appCoverPlaceholder: return 0xFF2C2824
         case .appCoverProgressPillBg: return 0xCC121413
         case .appCoverProgressPillBorder: return 0x38FFFFFF
         case .appCoverProgressPillInk: return 0xFFF5F0E6
         case .appCoverProgressPillTrack: return 0x47FFFFFF
+        case .appCoverSpineHighlight: return 0x1FFFFFFF
+        case .appCoverSpineShadow: return 0x5C000000
         case .appDetailFooterFadeSoft: return 0xF50F1110
         case .appDetailFooterFadeSolid: return 0xFF0F1110
         case .appDetailFooterFadeTransparent: return 0x000F1110
@@ -1365,194 +996,6 @@ public extension ReaderAppRole {
         case .appHeaderVeilBorder: return 0x38ECE8E0
         case .appHeaderVeilSurface: return 0xEB2C322E
         case .appHeaderVeilSurfaceScrolled: return 0xF02C322E
-        case .appIconBookDetailBack1F1B17: return 0xFFEADFCE
-        case .appIconBookDetailDirectory1F3528: return 0xFF7BB094
-        case .appIconBookshelfCompassActiveFffaf4: return 0xFFFFFAF4
-        case .appIconBookshelfCompassOutline756F69: return 0xFFABA99F
-        case .appIconBookshelfEmptyLibrary1F1B17: return 0xFFEADFCE
-        case .appIconBookshelfFilter756F69: return 0xFFABA99F
-        case .appIconBookshelfFilterActive2D4A3E: return 0xFF7BB094
-        case .appIconBookshelfGrid2D4A3E: return 0xFF7BB094
-        case .appIconBookshelfGridOutline756F69: return 0xFFABA99F
-        case .appIconBookshelfLibraryActiveFffaf4: return 0xFF111B16
-        case .appIconBookshelfLibraryOutline756F69: return 0xFFA6A196
-        case .appIconBookshelfList756F69: return 0xFFABA99F
-        case .appIconBookshelfListActive2D4A3E: return 0xFF7BB094
-        case .appIconBookshelfMore1F1B17: return 0xFFEADFCE
-        case .appIconBookshelfMoreF8F4Ec: return 0xFF24211E
-        case .appIconBookshelfMoreBatch1F1B17: return 0xFFEADFCE
-        case .appIconBookshelfMoreDownload1F1B17: return 0xFFEADFCE
-        case .appIconBookshelfMoreImport1F1B17: return 0xFFEADFCE
-        case .appIconBookshelfMoreSettings1F1B17: return 0xFFEADFCE
-        case .appIconBookshelfMoreUpdate1F1B17: return 0xFFEADFCE
-        case .appIconBookshelfMultiselectTrashD7473E: return 0xFFD7473E
-        case .appIconBookshelfRssActiveFffaf4: return 0xFFFFFAF4
-        case .appIconBookshelfRssOutline756F69: return 0xFFABA99F
-        case .appIconBookshelfSearch1F1B17: return 0xFFEADFCE
-        case .appIconBookshelfSettings756F69: return 0xFFABA99F
-        case .appIconBookshelfSettingsActiveFffaf4: return 0xFF111B16
-        case .appIconBookshelfSettingsOutline756F69: return 0xFFA6A196
-        case .appIconDiscoverApplyFfffff: return 0xFFFFFFFF
-        case .appIconDiscoverFilter3F372F: return 0xFFEADFCE
-        case .appIconDiscoverFilterChevron3F372F: return 0xFFEADFCE
-        case .appIconDiscoverRefresh1F1B17: return 0xFFEADFCE
-        case .appIconDiscoverSourceChevron1F1B17: return 0xFFEADFCE
-        case .appIconDiscoverSourceStack1F3528: return 0xFF7BB094
-        case .appIconImportCancel756F69: return 0xFFBAAD9C
-        case .appIconImportChooseFileFffaf4: return 0xFFFFFAF4
-        case .appIconImportDoc756F69: return 0xFFBAAD9C
-        case .appIconImportDoneFffaf4: return 0xFFFFFAF4
-        case .appIconImportFailureC0392B: return 0xFFE0645A
-        case .appIconImportInfo756F69: return 0xFFBAAD9C
-        case .appIconImportRefresh2D4A3E: return 0xFF7BB094
-        case .appIconImportSelectSystem2D4A3E: return 0xFF7BB094
-        case .appIconImportSuccess2D4A3E: return 0xFF7BB094
-        case .appIconImportSummaryC0392B: return 0xFFE0645A
-        case .appIconImportingHaloE8E2D9: return 0xFF51493F
-        case .appIconImportingHaloF8F4Ec: return 0xFF24211E
-        case .appIconImportingSpinnerArc2D4A3E: return 0xFF7BB094
-        case .appIconImportingSpinnerTrackE8E2D9: return 0xFF51493F
-        case .appIconRcAutopage332C25: return 0xFF7BB094
-        case .appIconRcChevronLeft4D463F: return 0xFFEADFCE
-        case .appIconRcChevronRight4D463F: return 0xFFEADFCE
-        case .appIconRcDots1F1B17: return 0xFFEADFCE
-        case .appIconRcHeadphones2F6373: return 0xFF7BB094
-        case .appIconRcList2F6373: return 0xFF7BB094
-        case .appIconRcPalette2F6373: return 0xFF7BB094
-        case .appIconRcReplace332C25: return 0xFFECE8E0
-        case .appIconRcSearch332C25: return 0xFFECE8E0
-        case .appIconRcSettings2F6373: return 0xFF7BB094
-        case .appIconRcSun2F6373: return 0xFF7BB094
-        case .appIconRcSwitchHorizontal1F1B17: return 0xFFEADFCE
-        case .appIconReaderAppearanceHeader332C25: return 0xFFEADFCE
-        case .appIconReaderAppearanceMakeCheck2F6373: return 0xFF7BB094
-        case .appIconReaderAppearanceMakeChevron857C70: return 0xFFBAAD9C
-        case .appIconReaderAppearanceNavActiveFffaf4: return 0xFF111B16
-        case .appIconReaderAutoFullChevronLeft2F6373: return 0xFF7BB094
-        case .appIconReaderAutoFullChevronRight2F6373: return 0xFF7BB094
-        case .appIconReaderAutoFullClock1F1B17: return 0xFFEADFCE
-        case .appIconReaderAutoFullPlayFffaf4: return 0xFF111B16
-        case .appIconReaderAutoFullStop2F6373: return 0xFF7BB094
-        case .appIconReaderAutoStop8C3D36: return 0xFFE0645A
-        case .appIconReaderChevronDown41484C: return 0xFFEADFCE
-        case .appIconReaderChevronDownPrimary2F6373: return 0xFF7BB094
-        case .appIconReaderChevronRight756F69: return 0xFFBAAD9C
-        case .appIconReaderControlHeaderChevron2F6373: return 0xFF7BB094
-        case .appIconReaderControlReplaceBack2F6373: return 0xFF7BB094
-        case .appIconReaderControlReplaceDelete332C25: return 0xFFEADFCE
-        case .appIconReaderControlReplaceEdit332C25: return 0xFFEADFCE
-        case .appIconReaderControlReplaceExport332C25: return 0xFFEADFCE
-        case .appIconReaderControlReplaceHeader332C25: return 0xFFEADFCE
-        case .appIconReaderControlReplaceImport332C25: return 0xFFEADFCE
-        case .appIconReaderDirectoryBack332C25: return 0xFFEADFCE
-        case .appIconReaderDirectoryBottom2F6373: return 0xFF7BB094
-        case .appIconReaderDirectoryDirectory332C25: return 0xFFEADFCE
-        case .appIconReaderDirectoryInputSearch5B5046: return 0xFFBAAD9C
-        case .appIconReaderDirectoryListActiveFffaf4: return 0xFF111B16
-        case .appIconReaderDirectoryMarkerBookmark5B5046: return 0xFFA6A196
-        case .appIconReaderDirectoryMarkerBookmarkActive2F6373: return 0xFFD99452
-        case .appIconReaderDirectoryMarkerCheck2F6373: return 0xFF7BB094
-        case .appIconReaderDirectoryMarkerDownload5B5046: return 0xFFA6A196
-        case .appIconReaderDirectoryMore332C25: return 0xFFEADFCE
-        case .appIconReaderDirectorySearch2F6373: return 0xFF7BB094
-        case .appIconReaderDirectorySortAscending2F6373: return 0xFF7BB094
-        case .appIconReaderDirectorySortDescending2F6373: return 0xFF7BB094
-        case .appIconReaderDirectorySwitch332C25: return 0xFFEADFCE
-        case .appIconReaderDirectoryTop2F6373: return 0xFF7BB094
-        case .appIconReaderPageBookmarkFilled2F6373: return 0xFF7BB094
-        case .appIconReaderQuickBack2F6373: return 0xFF7BB094
-        case .appIconReaderReplaceClose2F6373: return 0xFF7BB094
-        case .appIconReaderReplaceManageFffaf4: return 0xFF111B16
-        case .appIconReaderReplacePreview332C25: return 0xFFEADFCE
-        case .appIconReaderSessionPauseFffaf4: return 0xFF1C1A18
-        case .appIconReaderSessionPlayFffaf4: return 0xFF1C1A18
-        case .appIconReaderSettingsHeader332C25: return 0xFFEADFCE
-        case .appIconReaderSettingsNavActiveFffaf4: return 0xFF111B16
-        case .appIconReaderTtsClock2F6373: return 0xFF7BB094
-        case .appIconReaderTtsHeader332C25: return 0xFFEADFCE
-        case .appIconReaderTtsHeadphones2F6373: return 0xFF7BB094
-        case .appIconReaderTtsMakeClose5B5046: return 0xFFBAAD9C
-        case .appIconReaderTtsMakeEngineCheck2F6373: return 0xFF7BB094
-        case .appIconReaderTtsMakeEngineCheckFffcf8: return 0xFF111B16
-        case .appIconReaderTtsMakeMinus2F6373: return 0xFF7BB094
-        case .appIconReaderTtsMakeNext332C25: return 0xFFEADFCE
-        case .appIconReaderTtsMakeNextQuick4D463F: return 0xFFEADFCE
-        case .appIconReaderTtsMakePauseFffaf4: return 0xFF111B16
-        case .appIconReaderTtsMakePlayFffaf4: return 0xFF111B16
-        case .appIconReaderTtsMakePlus2F6373: return 0xFF7BB094
-        case .appIconReaderTtsMakePrevious332C25: return 0xFFEADFCE
-        case .appIconReaderTtsMakePreviousQuick4D463F: return 0xFFEADFCE
-        case .appIconReaderTtsMakeStopA8543A: return 0xFFE0645A
-        case .appIconReaderTtsNavActiveFffaf4: return 0xFF111B16
-        case .appIconReaderTtsNext332C25: return 0xFFEADFCE
-        case .appIconReaderTtsOnlineEngine756F69: return 0xFFBAAD9C
-        case .appIconReaderTtsPrevious332C25: return 0xFFEADFCE
-        case .appIconReaderTtsRate2F6373: return 0xFF7BB094
-        case .appIconReaderTtsSpeedThumb2F6373: return 0xFF7BB094
-        case .appIconReaderTtsSpeedThumbFffaf4: return 0xFF111B16
-        case .appIconReaderTtsStopFffaf4: return 0xFF111B16
-        case .appIconReaderTtsSystemEngine1F3528: return 0xFF7BB094
-        case .appIconReaderTtsTimerCycle2F6373: return 0xFF7BB094
-        case .appIconRssAdd2D4A3E: return 0xFF7BB094
-        case .appIconRssBookmark756F69: return 0xFFBAAD9C
-        case .appIconRssBookmarkActive1F3528: return 0xFF7BB094
-        case .appIconRssEdit3F372F: return 0xFF7BB094
-        case .appIconRssEmpty1F1B17: return 0xFFEADFCE
-        case .appIconRssError1F1B17: return 0xFFEADFCE
-        case .appIconRssExternal3F372F: return 0xFFEADFCE
-        case .appIconRssFilter3F372F: return 0xFFEADFCE
-        case .appIconRssFilterChevron3F372F: return 0xFFEADFCE
-        case .appIconRssItemChevron1F1B17: return 0xFFEADFCE
-        case .appIconRssLink3F372F: return 0xFFEADFCE
-        case .appIconRssManage756F69: return 0xFFBAAD9C
-        case .appIconRssManageDeleteAb2E28: return 0xFFE0645A
-        case .appIconRssManageEdit1F1B17: return 0xFFEADFCE
-        case .appIconRssManageViewAll1F1B17: return 0xFFEADFCE
-        case .appIconRssRefresh1F3528: return 0xFF7BB094
-        case .appIconRssSource1F3528: return 0xFF7BB094
-        case .appIconRssViewAll1F3528: return 0xFF7BB094
-        case .appIconSearchClear756F69: return 0xFFBAAD9C
-        case .appIconSearchEmpty756F69: return 0xFFBAAD9C
-        case .appIconSearchEmptyC4Bdb0: return 0xFF746B60
-        case .appIconSearchEmptyCcc5B8: return 0xFF6B6258
-        case .appIconSearchEmptyD4Cec2: return 0xFF5D554B
-        case .appIconSearchEmptyD8D1C4: return 0xFF514A40
-        case .appIconSearchEmptyE0D9Cc: return 0xFF463E35
-        case .appIconSearchEmptyEae4D8: return 0xFF3E3730
-        case .appIconSearchEmptyF8F4Ec: return 0xFF24211E
-        case .appIconSearchError756F69: return 0xFFBAAD9C
-        case .appIconSearchErrorC1C7Cd: return 0xFF5C6065
-        case .appIconSearchErrorF0Ebe1: return 0xFF332D27
-        case .appIconSearchMag756F69: return 0xFFBAAD9C
-        case .appIconSettingsGenAnimation2D4A3E: return 0xFF7BB094
-        case .appIconSettingsGenBattery2D4A3E: return 0xFF7BB094
-        case .appIconSettingsGenCache2D4A3E: return 0xFF7BB094
-        case .appIconSettingsGenCrash2D4A3E: return 0xFF7BB094
-        case .appIconSettingsGenFile2D4A3E: return 0xFF7BB094
-        case .appIconSettingsGenLanguage2D4A3E: return 0xFF7BB094
-        case .appIconSettingsGenNavigation2D4A3E: return 0xFF7BB094
-        case .appIconSettingsGenNotification756F69: return 0xFFBAAD9C
-        case .appIconSettingsGenRefresh2D4A3E: return 0xFF7BB094
-        case .appIconSettingsGenStartup2D4A3E: return 0xFF7BB094
-        case .appIconSettingsGenTapTop2D4A3E: return 0xFF7BB094
-        case .appIconSettingsGenTheme2D4A3E: return 0xFF7BB094
-        case .appIconSettingsResetDefaultsD62222: return 0xFFE0645A
-        case .appIconSettingsRowAbout2D4A3E: return 0xFF7BB094
-        case .appIconSettingsRowDownload2D4A3E: return 0xFF7BB094
-        case .appIconSettingsRowGeneral2D4A3E: return 0xFF7BB094
-        case .appIconSettingsRowShelfSearch2D4A3E: return 0xFF7BB094
-        case .appIconSettingsRowSource2D4A3E: return 0xFF7BB094
-        case .appIconSettingsRowSync2D4A3E: return 0xFF7BB094
-        case .appIconSettingsSelectCheck2D4A3E: return 0xFF7BB094
-        case .appIconSourceAddFffaf4: return 0xFF111B16
-        case .appIconSourceGroupChevron5B5046: return 0xFFBAAD9C
-        case .appIconSourceGroupFolder2D4A3E: return 0xFF7BB094
-        case .appIconSourceSwitchClose332C25: return 0xFFEADFCE
-        case .appIconSyncAccount2D4A3E: return 0xFF7BB094
-        case .appIconSyncBackupPassword2D4A3E: return 0xFF7BB094
-        case .appIconSyncPassword2D4A3E: return 0xFF7BB094
-        case .appIconSyncScopeChevron41484C: return 0xFFEADFCE
-        case .appIconSyncServer2D4A3E: return 0xFF7BB094
         case .appImportFormatArchive: return 0xFFB69BCD
         case .appImportFormatEpub: return 0xFFBD9B6E
         case .appImportFormatText: return 0xFFDC9E53
@@ -1583,8 +1026,8 @@ public extension ReaderAppRole {
         case .appScrimWarmModal: return 0x94000000
         case .appSearchDiscoveredSource: return 0xFFD2BD96
         case .appSearchFailedStatus: return 0xFFE0645A
-        case .appSearchFieldElevated: return 0xFF1B1F1C
-        case .appSearchFieldSolid: return 0xFF1B1F1C
+        case .appSearchFieldElevated: return 0xFF131614
+        case .appSearchFieldSolid: return 0xFF131614
         case .appSearchFieldTint: return 0x12ECE8E0
         case .appSearchListRule: return 0x17ECE8E0
         case .appSearchOnCoverMeta: return 0x99FFFAF4
@@ -1604,7 +1047,7 @@ public extension ReaderAppRole {
         case .appSegmentSelected: return 0xFF282E29
         case .appSegmentSurface: return 0xFF0B0D0B
         case .appSelectMenuSurface: return 0xFF272C28
-        case .appSelectPanelField: return 0xFF1B1F1C
+        case .appSelectPanelField: return 0xFF131614
         case .appSelectPanelSolid: return 0xFF272C28
         case .appSelectSelectedSurface: return 0xFF4B433B
         case .appSelectSheetHandle: return 0x38EADFCE
@@ -1639,7 +1082,7 @@ public extension ReaderAppRole {
         case .appSourceUiDangerSurface: return 0x24E0645A
         case .appSourceUiDivider: return 0x17ECE8E0
         case .appSourceUiFaint: return 0xFFA29A8E
-        case .appSourceUiField: return 0xFF1B1F1C
+        case .appSourceUiField: return 0xFF131614
         case .appSourceUiFooterShadow: return 0x33000000
         case .appSourceUiHeaderShadow: return 0x24000000
         case .appSourceUiMuted: return 0xFFA6A196
@@ -1688,14 +1131,14 @@ public extension ReaderAppRole {
         case .appSyncBadgeSurface: return 0xFF2C2824
         case .appSyncGhostBorder: return 0x38D2BD96
         case .appSyncGhostSurface: return 0x14D2BD96
-        case .appTextEmptyHint: return 0xFF747067
+        case .appTextEmptyHint: return 0xFF979288
         case .appTextFeedMeta: return 0xFFBAAD9C
         case .appTextFeedTab: return 0xFFBAAD9C
         case .appTextFilter: return 0xFFECE8E0
         case .appTextHeading: return 0xFFECE8E0
         case .appTextOnAccent: return 0xFF111B16
         case .appTextSecondary: return 0xFFA6A196
-        case .appTextSubtle: return 0xFF747067
+        case .appTextSubtle: return 0xFF979288
         case .appTextSummary: return 0xFFA6A196
         case .appTextSyncBadge: return 0xFFD2BD96
         case .appTextSyncHeading: return 0xFFEADFCE
@@ -1704,11 +1147,28 @@ public extension ReaderAppRole {
         case .appToggleInactiveTrack: return 0x38ECE8E0
         case .appToggleOffTrack: return 0x38ECE8E0
         case .appToggleThumb: return 0xFFF4EFE6
+        case .appTtsActionShadow: return 0x477BB094
+        case .appTtsBackdropEnd: return 0xFF25211D
+        case .appTtsBackdropStart: return 0xFF302B25
+        case .appTtsBadgeActiveSurface: return 0x1A7BB094
+        case .appTtsCardBorder: return 0x665C5146
+        case .appTtsCardTopHighlight: return 0x993C3630
         case .appTtsError: return 0xFFE0645A
+        case .appTtsIdleIndicator: return 0xFF9E9180
+        case .appTtsManageBorder: return 0x4D7BB094
         case .appTtsOffTrack: return 0x38ECE8E0
         case .appTtsOnPrimary: return 0xFF111B16
         case .appTtsPlayback: return 0xFF7BB094
+        case .appTtsRowDivider: return 0x2E564D43
+        case .appTtsSectionDividerStrong: return 0x29564D43
+        case .appTtsTabSelectedSurface: return 0x177BB094
+        case .appTtsTabSurface: return 0x99332D27
         case .appTtsThumb: return 0xFFF4EFE6
+        case .appTtsThumbShadow: return 0x38000000
+        case .appTtsToggleOffTrack: return 0xFF696055
+        case .appTtsTransportHighlight: return 0x333C3630
+        case .appTtsTransportShadow: return 0x5C7BB094
+        case .appTtsVoiceBadgeSurface: return 0x217BB094
         case .appWebAction: return 0xFF7BB094
         case .appWebInk: return 0xFFEADFCE
         case .appWebMuted: return 0xFFBAAD9C
@@ -1750,7 +1210,7 @@ public enum ReaderPaperThemes {
             paperStart: 0xFFECE5D8,
             paperEnd: 0xFFECE5D8,
             ink: 0xFF2B241D,
-            chromeMeta: 0xFF766C61,
+            chromeMeta: 0xFF6B6257,
             statusBackground: 0xFFECE5D8,
             statusForeground: 0xFF2B241D,
             swatch: 0xFFECE5D8,
@@ -1768,7 +1228,7 @@ public enum ReaderPaperThemes {
             paperStart: 0xFFF2E8D3,
             paperEnd: 0xFFF2E8D3,
             ink: 0xFF2C241D,
-            chromeMeta: 0xFF766C61,
+            chromeMeta: 0xFF6D6358,
             statusBackground: 0xFFF2E8D3,
             statusForeground: 0xFF2C241D,
             swatch: 0xFFF5E7CE,
@@ -1783,15 +1243,15 @@ public enum ReaderPaperThemes {
             scheme: "night",
             order: 2,
             displayName: "夜间",
-            paperStart: 0xFF151816,
-            paperEnd: 0xFF151816,
+            paperStart: 0xFF0F1110,
+            paperEnd: 0xFF0F1110,
             ink: 0xFFE4DDD0,
             chromeMeta: 0xFF9D968B,
-            statusBackground: 0xFF151816,
+            statusBackground: 0xFF0F1110,
             statusForeground: 0xFFE4DDD0,
-            swatch: 0xFF151816,
+            swatch: 0xFF0F1110,
             selection: 0x33594632,
-            paperBack: 0xFF151816,
+            paperBack: 0xFF0F1110,
             turnShadow: 0x22000000,
             paperTexture: false,
             sourcePaperLighting: false
@@ -1822,7 +1282,7 @@ public enum ReaderPaperThemes {
             paperStart: 0xFFEDE2CB,
             paperEnd: 0xFFEDE2CB,
             ink: 0xFF2B241D,
-            chromeMeta: 0xFF766C61,
+            chromeMeta: 0xFF6B6155,
             statusBackground: 0xFFEDE2CB,
             statusForeground: 0xFF2B241D,
             swatch: 0xFFEAE0CA,
@@ -1840,7 +1300,7 @@ public enum ReaderPaperThemes {
             paperStart: 0xFFE3EBDD,
             paperEnd: 0xFFE3EBDD,
             ink: 0xFF263423,
-            chromeMeta: 0xFF63755F,
+            chromeMeta: 0xFF586954,
             statusBackground: 0xFFE3EBDD,
             statusForeground: 0xFF263423,
             swatch: 0xFFDCE7D6,

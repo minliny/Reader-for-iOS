@@ -74,9 +74,17 @@ public final class MangaTileImage: Sendable {
 public actor MangaImageDecoder {
     public static let shared = MangaImageDecoder()
 
+    public static let fullFramePixelLimit = 8_388_608
+    public static let scanlinePixelLimit = 20_000_000
     private static let processPixels = 24_000_000
     private static let usedPixels = OSAllocatedUnfairLock(initialState: 0)
     private init() {}
+
+    public static func sourcePixelLimit(for profile: M3MangaImageDecodeProfile) -> Int {
+        let effectiveClass: M3MangaImageDecodeProfileAllocationClass =
+            profile.format == .webp ? .fullFrame : profile.allocationClass
+        return effectiveClass == .scanline ? scanlinePixelLimit : fullFramePixelLimit
+    }
 
     public func decode(_ file: MangaResourceFile, inspection: M3MangaResourceInspectData,
                        preferredWidth: Int) throws -> MangaTileImage {
@@ -108,7 +116,7 @@ public actor MangaImageDecoder {
             throw MangaImageFailure.codecMismatch
         }
         let originalPixels = w * h
-        let frameLimit = profile.allocationClass == .scanline ? 20_000_000 : 8_000_000
+        let frameLimit = Self.sourcePixelLimit(for: profile)
         guard originalPixels <= frameLimit, preferredWidth > 0 else { throw MangaImageFailure.pixelBudget }
         let outputWidth = orientation >= 5 ? h : w
         let scale = min(1, Double(preferredWidth) / Double(outputWidth), 16_384 / Double(max(w, h)),

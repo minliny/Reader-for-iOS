@@ -69,10 +69,12 @@ extension M4BackupService {
 
         switch status.status {
         case .finalized:
+            _ = try publishRetainedOriginal(original, bookId: resource.bookId)
             resource.phase = .finalized
             resource.unavailableReason = nil
             journal.resources[index] = resource
             try writeJournal(journal)
+            cleanupStagedOriginalIfUnused(sha256: original.sha256, in: journal)
             return journal
         case .rolledBack:
             resource.phase = .rolledBack
@@ -88,6 +90,7 @@ extension M4BackupService {
         guard let rollback = status.rollbackToken else {
             throw M4BackupFailure.resourceFinalizeUnconfirmed(bookId: resource.bookId)
         }
+        _ = try publishRetainedOriginal(original, bookId: resource.bookId)
         let token = try bridge(rollback, as: ImportLocalBookRollbackToken.self)
         let finalized = try await runtime.request(
             ReaderM1.importFinalize, .init(rollbackToken: token)
@@ -104,6 +107,7 @@ extension M4BackupService {
         resource.unavailableReason = nil
         journal.resources[index] = resource
         try writeJournal(journal)
+        cleanupStagedOriginalIfUnused(sha256: original.sha256, in: journal)
         return journal
     }
 
@@ -217,6 +221,46 @@ extension M4BackupService {
         try bytes.write(
             to: target, options: [.atomic, .completeFileProtection]
         )
+    }
+
+    @discardableResult
+    func publishRetainedOriginal(
+        _ original: M4LocalBookOriginalData, bookId: String
+    ) throws -> URL {
+        let target = retainedOriginalsDirectory.appendingPathComponent(
+            original.sha256 + ".source"
+        )
+        if M4RetainedOriginalStore.isVerifiedOriginal(
+            at: target,
+            in: retainedOriginalsDirectory,
+            expectedSha256: original.sha256,
+            expectedByteLength: original.byteLength
+        ) {
+            return target
+        }
+        let staged = try verifiedStagedOriginal(original, bookId: bookId)
+        do {
+            return try M4RetainedOriginalStore.retainVerifiedOriginal(
+                from: staged,
+                into: retainedOriginalsDirectory,
+                expectedSha256: original.sha256,
+                expectedByteLength: original.byteLength
+            ).path
+        } catch {
+            throw M4BackupFailure.originalPublicationFailed(bookId: bookId)
+        }
+    }
+
+    private func cleanupStagedOriginalIfUnused(
+        sha256: String, in journal: M4RestoreJournal
+    ) {
+        let stillReferenced = journal.resources.contains {
+            ($0.phase == .pending || $0.phase == .persisted)
+                && $0.original?.sha256 == sha256
+        }
+        guard !stillReferenced else { return }
+        let staged = originalCacheDirectory.appendingPathComponent(sha256 + ".source")
+        try? FileManager.default.removeItem(at: staged)
     }
 
     private func verifiedStagedOriginal(

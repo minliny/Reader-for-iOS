@@ -136,7 +136,6 @@ extension M4BackupTests {
             parent.appendingPathComponent("assets/originals", isDirectory: true),
             dataDirectory.appendingPathComponent("Assets/originals", isDirectory: true),
             dataDirectory.appendingPathComponent("assets/originals", isDirectory: true),
-            dataDirectory.appendingPathComponent("m4-backups/originals", isDirectory: true),
         ]
         for directory in directories {
             let file = directory.appendingPathComponent(sha256 + ".source")

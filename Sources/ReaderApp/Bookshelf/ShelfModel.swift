@@ -65,7 +65,11 @@ final class ShelfModel {
             let assets = root.appending(path: "Assets", directoryHint: .isDirectory)
             let library = try await LibraryHost.open(directory: root.appending(path: "Library", directoryHint: .isDirectory))
             self.library = library
-            backups = M4BackupService(dataDirectory: library.dataDirectory, runtime: library.runtime)
+            backups = M4BackupService(
+                dataDirectory: library.dataDirectory,
+                runtime: library.runtime,
+                retainedOriginalsDirectory: assets.appending(path: "originals", directoryHint: .isDirectory)
+            )
             let online = M2AppSession(library: library, root: root)
             self.online = online
             files = FileAndAssetHost(root: assets, sandboxRoots: sandboxRoots)

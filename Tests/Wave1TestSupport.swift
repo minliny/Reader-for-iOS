@@ -42,7 +42,7 @@ extension XCTestCase {
     func importFixture(
         _ input: URL, runtime: CoreRuntimeActor, root: URL
     ) async throws -> LocalImportCoordinator.Receipt {
-        let assets = root.appendingPathComponent("assets", isDirectory: true)
+        let assets = root.appendingPathComponent("Assets", isDirectory: true)
         let files = FileAndAssetHost(root: assets, sandboxRoots: [input.deletingLastPathComponent()])
         let journal = ImportJournal(root: assets)
         let receipt = try await LocalImportCoordinator(runtime: runtime, files: files, journal: journal)

@@ -1,8 +1,8 @@
 {
   "pins": {
-    "core": "1090e866b3f8ef67e9fe20ba152f3d89469da4b2",
+    "core": "da00b16aa7127c7080e87f008fb3071829b61940",
     "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
-    "ui": "00797043d3f992946fe196b23e62ef1e1fc5bb3c"
+    "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
   },
   "rendering": "Native UIHostingController + UIGraphicsImageRenderer, standard sRGB RGBA8 at fixed 1×; exact pixel SHA-256.",
   "runtime": "iOS Simulator 26.5 (23F77), iPhone 17 Pro, arm64, zh_CN",
@@ -251,9 +251,9 @@
       "id": "m2-source-management",
       "milestone": "M2",
       "pins": {
-        "core": "1090e866b3f8ef67e9fe20ba152f3d89469da4b2",
+        "core": "da00b16aa7127c7080e87f008fb3071829b61940",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
-        "ui": "00797043d3f992946fe196b23e62ef1e1fc5bb3c"
+        "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
       "pixelSHA256": "22e4df3b6a9ba4548c20841c27b87f43ecc2fc69c999141c4bc269333707ace6",
       "platformDifference": "系统导航、SF Symbols、系统开关",
@@ -270,9 +270,9 @@
       "id": "m2-source-report",
       "milestone": "M2",
       "pins": {
-        "core": "1090e866b3f8ef67e9fe20ba152f3d89469da4b2",
+        "core": "da00b16aa7127c7080e87f008fb3071829b61940",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
-        "ui": "00797043d3f992946fe196b23e62ef1e1fc5bb3c"
+        "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
       "pixelSHA256": "e054866d3fcf3eb836bf22b87e7870dd1072666d5e6dca60b9ca96a377d7b04b",
       "platformDifference": "系统分段选择器与导航列表",
@@ -289,9 +289,9 @@
       "id": "m2-source-report-detail",
       "milestone": "M2",
       "pins": {
-        "core": "1090e866b3f8ef67e9fe20ba152f3d89469da4b2",
+        "core": "da00b16aa7127c7080e87f008fb3071829b61940",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
-        "ui": "00797043d3f992946fe196b23e62ef1e1fc5bb3c"
+        "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
       "pixelSHA256": "5b97e86ad83adc8039eedc739fa019678b924985e8f8df95d75ddd8894b37a0c",
       "platformDifference": "使用 iOS 导航标题和逐层诊断卡片",
@@ -308,9 +308,9 @@
       "id": "m2-subscription-diff",
       "milestone": "M2",
       "pins": {
-        "core": "1090e866b3f8ef67e9fe20ba152f3d89469da4b2",
+        "core": "da00b16aa7127c7080e87f008fb3071829b61940",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
-        "ui": "00797043d3f992946fe196b23e62ef1e1fc5bb3c"
+        "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
       "pixelSHA256": "e66ce45d08c81519eac654c2cdfa23560ecabf762ee530e7cff657db78224a95",
       "platformDifference": "系统选择控件与导航列表",
@@ -327,9 +327,9 @@
       "id": "m2-global-search",
       "milestone": "M2",
       "pins": {
-        "core": "1090e866b3f8ef67e9fe20ba152f3d89469da4b2",
+        "core": "da00b16aa7127c7080e87f008fb3071829b61940",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
-        "ui": "00797043d3f992946fe196b23e62ef1e1fc5bb3c"
+        "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
       "pixelSHA256": "cda3abe245f889c335b196f0d70ad76929df51b13f34f8776edbb6eb0d4a47d5",
       "platformDifference": "原生文本输入、列表与键盘承接",
@@ -346,9 +346,9 @@
       "id": "m2-online-detail",
       "milestone": "M2",
       "pins": {
-        "core": "1090e866b3f8ef67e9fe20ba152f3d89469da4b2",
+        "core": "da00b16aa7127c7080e87f008fb3071829b61940",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
-        "ui": "00797043d3f992946fe196b23e62ef1e1fc5bb3c"
+        "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
       "pixelSHA256": "6adbce802c59d1f27f24191492e334616049862079b889db1056522e9aaa4cbf",
       "platformDifference": "原生导航标题与系统返回",
@@ -365,9 +365,9 @@
       "id": "m2-source-switch",
       "milestone": "M2",
       "pins": {
-        "core": "1090e866b3f8ef67e9fe20ba152f3d89469da4b2",
+        "core": "da00b16aa7127c7080e87f008fb3071829b61940",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
-        "ui": "00797043d3f992946fe196b23e62ef1e1fc5bb3c"
+        "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
       "pixelSHA256": "c5003a14b2d0f70ffc50c50949e06d066e5b047a04f294f4f400951c279d6eaf",
       "platformDifference": "iOS Sheet 物理交互与分隔",
@@ -384,9 +384,9 @@
       "id": "m2-downloads",
       "milestone": "M2",
       "pins": {
-        "core": "1090e866b3f8ef67e9fe20ba152f3d89469da4b2",
+        "core": "da00b16aa7127c7080e87f008fb3071829b61940",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
-        "ui": "00797043d3f992946fe196b23e62ef1e1fc5bb3c"
+        "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
       "pixelSHA256": "ec31245a5cb6aea789a288ff78ee98357c7c6d69fcfaac340f6c14a8f7a8e070",
       "platformDifference": "系统列表、进度条与任务按钮",
@@ -403,9 +403,9 @@
       "id": "m2-source-login",
       "milestone": "M2",
       "pins": {
-        "core": "1090e866b3f8ef67e9fe20ba152f3d89469da4b2",
+        "core": "da00b16aa7127c7080e87f008fb3071829b61940",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
-        "ui": "00797043d3f992946fe196b23e62ef1e1fc5bb3c"
+        "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
       "pixelSHA256": "03f910541241a12345ca462559e280ccc1e831cb2ff0b6a0e4a9f230d00cd9cd",
       "platformDifference": "使用原生 WKWebView，采用 iOS 安全区与按钮",
@@ -422,9 +422,9 @@
       "id": "m3-manga-reading",
       "milestone": "M3",
       "pins": {
-        "core": "1090e866b3f8ef67e9fe20ba152f3d89469da4b2",
+        "core": "da00b16aa7127c7080e87f008fb3071829b61940",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
-        "ui": "00797043d3f992946fe196b23e62ef1e1fc5bb3c"
+        "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
       "pixelSHA256": "f402ab80514b793113cae70486c4d4e905c0951f2b00152c2b926259c8020f50",
       "platformDifference": "iOS SwiftUI / 原生分片绘制或系统控件，固定内容视口",
@@ -441,9 +441,9 @@
       "id": "m3-manga-retry",
       "milestone": "M3",
       "pins": {
-        "core": "1090e866b3f8ef67e9fe20ba152f3d89469da4b2",
+        "core": "da00b16aa7127c7080e87f008fb3071829b61940",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
-        "ui": "00797043d3f992946fe196b23e62ef1e1fc5bb3c"
+        "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
       "pixelSHA256": "36b13b0e46a0eafd75c071d33f32da24fafe78797454827f9ce2305cee4dfe8b",
       "platformDifference": "iOS SwiftUI / 原生分片绘制或系统控件，固定内容视口",
@@ -460,9 +460,9 @@
       "id": "m3-tts-capsule",
       "milestone": "M3",
       "pins": {
-        "core": "1090e866b3f8ef67e9fe20ba152f3d89469da4b2",
+        "core": "da00b16aa7127c7080e87f008fb3071829b61940",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
-        "ui": "00797043d3f992946fe196b23e62ef1e1fc5bb3c"
+        "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
       "pixelSHA256": "b61fdee7ac5f30bad44eca2ef0f476956b0590eee117b55b2ec5f220ee112869",
       "platformDifference": "iOS SwiftUI / 原生分片绘制或系统控件，固定内容视口",
@@ -479,9 +479,9 @@
       "id": "m3-tts-playback",
       "milestone": "M3",
       "pins": {
-        "core": "1090e866b3f8ef67e9fe20ba152f3d89469da4b2",
+        "core": "da00b16aa7127c7080e87f008fb3071829b61940",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
-        "ui": "00797043d3f992946fe196b23e62ef1e1fc5bb3c"
+        "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
       "pixelSHA256": "5f490abdde5a47a2d779f95c182504731077ac328e2db591e06c230331efb6d5",
       "platformDifference": "iOS SwiftUI / 原生分片绘制或系统控件，固定内容视口",
@@ -498,9 +498,9 @@
       "id": "m3-tts-engines",
       "milestone": "M3",
       "pins": {
-        "core": "1090e866b3f8ef67e9fe20ba152f3d89469da4b2",
+        "core": "da00b16aa7127c7080e87f008fb3071829b61940",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
-        "ui": "00797043d3f992946fe196b23e62ef1e1fc5bb3c"
+        "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
       "pixelSHA256": "2be25bc15a2f877fe1c25f391f037167dd0ec2d5e18c0adfc59d6842ce7287f2",
       "platformDifference": "iOS SwiftUI / 原生分片绘制或系统控件，固定内容视口",

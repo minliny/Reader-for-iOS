@@ -57,6 +57,7 @@ struct M4BackupSettingsPageUiState: Sendable, Equatable {
     var message: String?
     var hasPendingOperation = false
     var canRestore = false
+    var isBusy = false
 }
 
 enum M4BackupSettingsPageIntent: Sendable, Equatable {
@@ -118,7 +119,7 @@ struct M4BackupSettingsPage: View {
                 send(.export(password: password))
             }
             .frame(minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget))
-            .disabled(password.isEmpty)
+            .disabled(state.isBusy || password.isEmpty)
             if let exported = state.exported {
                 LabeledContent("包 SHA-256", value: exported.packageSha256)
                     .font(.footnote)
@@ -169,24 +170,26 @@ struct M4BackupSettingsPage: View {
                 send(.choosePackage)
             }
             .frame(minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget))
+            .disabled(state.isBusy)
             if let packageName = state.packageName {
                 Text(packageName).lineLimit(1)
                 Button("预览包清单") {
                     send(.inspect(password: password))
                 }
                 .frame(minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget))
+                .disabled(state.isBusy)
                 Button("应用并保留回滚点", role: .destructive) {
                     send(.restore(password: password))
                 }
                 .frame(minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget))
-                .disabled(password.isEmpty || !state.canRestore)
+                .disabled(state.isBusy || password.isEmpty || !state.canRestore)
             }
             if state.hasPendingOperation {
                 Button("继续未收口恢复") {
                     send(.resume(password: password))
                 }
                 .frame(minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget))
-                .disabled(password.isEmpty)
+                .disabled(state.isBusy || password.isEmpty)
             }
             if let preview = state.preview {
                 Text("书籍 \(preview.bookCount) 本，书架 \(preview.shelfCount) 项")

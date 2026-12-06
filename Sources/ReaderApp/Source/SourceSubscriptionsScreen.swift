@@ -571,6 +571,9 @@ extension M2RuleSubUpdateChangeKind {
 
 extension M2RuleSubData {
     static let bookSourceType: Int64 = 0
+    static let legacyBookSourceType: Int64 = 3
 
-    var isBookSourceSubscription: Bool { type == Self.bookSourceType }
+    var isBookSourceSubscription: Bool {
+        type == Self.bookSourceType || type == Self.legacyBookSourceType
+    }
 }

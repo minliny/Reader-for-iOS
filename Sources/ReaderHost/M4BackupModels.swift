@@ -20,6 +20,9 @@ public enum M4BackupFailure: Error, Sendable, Equatable, LocalizedError {
     case resourceRolledBack(bookId: String)
     case resourceFinalizeUnconfirmed(bookId: String)
     case physicalRollbackResultInvalid
+    case rollbackAuthorizationRequired
+    case rollbackLiveDatabaseChanged
+    case originalPublicationFailed(bookId: String)
 
     public var errorDescription: String? {
         switch self {
@@ -59,6 +62,12 @@ public enum M4BackupFailure: Error, Sendable, Equatable, LocalizedError {
             return "书籍 \(bookId) 的原书恢复未能确认最终状态。"
         case .physicalRollbackResultInvalid:
             return "物理回滚回执未确认 restored=true，或备份身份不匹配。"
+        case .rollbackAuthorizationRequired:
+            return "缺少实时书库身份或写入代次绑定，拒绝自动回滚。"
+        case .rollbackLiveDatabaseChanged:
+            return "备份后书库已发生新的写入或身份变化，已拒绝覆盖回滚。"
+        case .originalPublicationFailed(let bookId):
+            return "书籍 \(bookId) 的原书文件发布到共享原件目录失败。"
         }
     }
 }
@@ -110,6 +119,18 @@ public struct M4RestoreRolledBack: Error, Sendable, LocalizedError {
 
     public var errorDescription: String? {
         "Restore failed and the verified physical rollback completed: \(originalError)"
+    }
+}
+
+public struct M4RestoreFailedWithoutRollback: Error, Sendable, LocalizedError {
+    public let originalError: String
+
+    public init(originalError: String) {
+        self.originalError = originalError
+    }
+
+    public var errorDescription: String? {
+        "Restore failed without modifying the live database via physical rollback: \(originalError)"
     }
 }
 

@@ -28,7 +28,8 @@ node "$snapshot/scripts/build-input-snapshot.mjs" capture "$project/.build/core-
   cd "$snapshot"
   export CARGO_TARGET_DIR="$project/.build/core-target"
   export IOS_XCFRAMEWORK_OUTPUT="$project/.build/ReaderCore.xcframework"
-  export IOS_TARGETS=aarch64-apple-ios-sim IPHONEOS_DEPLOYMENT_TARGET=17.0
+  export IOS_TARGETS="${IOS_TARGETS:-aarch64-apple-ios aarch64-apple-ios-sim}"
+  export IPHONEOS_DEPLOYMENT_TARGET=17.0
   export READER_CORE_BUILD_IDENTITY_OUTPUT="$project/.build/core-build-identity.json"
   export CLANG_MODULE_CACHE_PATH="$project/.build/clang-module-cache"
   bash scripts/build-ios-xcframework.sh "$@"

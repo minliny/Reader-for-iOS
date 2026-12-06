@@ -17,7 +17,7 @@ final class M4BackupOriginalVerificationTests: XCTestCase {
         )
         let password = "M4 retained original states"
         let sha256 = try hash(source)
-        let retained = root.appendingPathComponent("assets/originals", isDirectory: true)
+        let retained = root.appendingPathComponent("Assets/originals", isDirectory: true)
             .appendingPathComponent(sha256 + ".source")
 
         let verified = try await service.export(password: password)

@@ -482,10 +482,12 @@ extension M2BusinessJourneyTests {
             M2RuleSubData(id: 2, name: "rss", url: "https://example.test/rss", type: 1,
                           customOrder: 0, autoUpdate: false, update: 0),
             M2RuleSubData(id: 3, name: "legacy", url: "https://example.test/legacy", type: 3,
+                          customOrder: 0, autoUpdate: false, update: 0),
+            M2RuleSubData(id: 4, name: "replace", url: "https://example.test/replace", type: 2,
                           customOrder: 0, autoUpdate: false, update: 0)
         ]
-        XCTAssertEqual(rows.filter(\.isBookSourceSubscription).map(\.id), [1])
-        print("M2_RULE_SUB_TYPE saved=0 preview=bookSource filter=bookSourceOnly")
+        XCTAssertEqual(rows.filter(\.isBookSourceSubscription).map(\.id), [1, 3])
+        print("M2_RULE_SUB_TYPE saved=0 preview=bookSource filter=bookSourceAndLegacy3")
         await runtime.close()
     }
 

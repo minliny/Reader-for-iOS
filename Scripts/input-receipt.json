@@ -1,43 +1,21 @@
 {
   "pins": {
-    "core": "1090e866b3f8ef67e9fe20ba152f3d89469da4b2",
-    "ui": "00797043d3f992946fe196b23e62ef1e1fc5bb3c",
+    "core": "da00b16aa7127c7080e87f008fb3071829b61940",
+    "ui": "ffd00159d3999cec3925a650d9169a479a350ea8",
     "harmony": "756a705881bb05725ff157491c3741c5d00417ec"
   },
   "harmonyPairedCore": "7b9410da636e0589683396ffa0f9cb926132f7e5",
   "harmonyDependencySHA256": "3e143732de56fdf2ee7dc7f6fa356fb6519f28b013503ac2c483337b61c9a1c7",
-  "uiManifestSHA256": "eafbc266c8f60fdab3e3bd78ca0b72a03f166d2960ca7277e2dc749c1c5120cc",
-  "uiManifestSHA256Drift": {
-    "theme/registry.json": {
-      "declared": "a20a15a20d892c1e43e29fc340615b4d7c8fced53f91a387ea8c34d64eb7ada4",
-      "actual": "466660576f5b656a89ab26b99ed91ae54146b4fce195e920c57cc6ae27c6cc05"
-    },
-    "design/source-switch/source-switch.visual.json": {
-      "declared": "205de7f89121243e6ef4490f4863c6f4874e928a7eb5a66f52b41f0275c8d977",
-      "actual": "15fcb934931e2715e7aa71f978ad4aed3787af578504b4d71b20da9323f8e3d7"
-    },
-    "theme/generated/android/ReaderThemeTokens.kt": {
-      "declared": "e503873351a5fe1b88b10a76da833a78a564e0f853c8727444982a72b1f60de0",
-      "actual": "3e615ce58a7e5632b5308017c0ebeab40420865ebb918ebcbaaa946f534a2551"
-    },
-    "theme/generated/ios/ReaderThemeTokens.swift": {
-      "declared": "ca03d976cff0f7305f967b072ae6791087b86b8f96f47fcfb42fd728e371798d",
-      "actual": "3026ced26b53456e626d70600c933e28c0678277872f6ec694a8fb3214603448"
-    }
-  },
-  "uiManifestHarmonyDrift": {
-    "declared": "0f3b468dcf95c3869b7f28f47cf5019a7c26b8ef",
-    "pinned": "756a705881bb05725ff157491c3741c5d00417ec"
-  },
+  "uiManifestSHA256": "f5a9b8866070e7a9537e3c99e9a6efbde226db01d0752375559713bfd7b61b5a",
   "harmonyDependencyCoreDrift": {
     "declared": "7b9410da636e0589683396ffa0f9cb926132f7e5",
-    "pinned": "1090e866b3f8ef67e9fe20ba152f3d89469da4b2"
+    "pinned": "da00b16aa7127c7080e87f008fb3071829b61940"
   },
   "authoritySHA256": {
-    "protocol/reader-command.schema.json": "d11342ef524bf1c05ebe7132dad5b8687377dbe9eaa033ec85b4319fba46a7e7",
-    "protocol/reader-event.schema.json": "28e5f6e816449c85fba071e1446b066a8b4a1e78a8eead19250e3758501cd1ab",
+    "protocol/reader-command.schema.json": "a082155f5d35b3a41fea959caf831b042d6977628a6fc09e37d8136878501978",
+    "protocol/reader-event.schema.json": "26a4bc05746fad1493d29b758ac2d5ec8846c22bcf6de8bf4ccd6340a1cea0a1",
     "protocol/reader-runtime-config.schema.json": "7f80c3a548f71ab2b5d4415af83579f03c725cb0bec0fc72a1e7dc6e91368afa",
-    "protocol/reader-m2-bindings.schema.json": "ad799ac3aa564af6cb837b58203882b9ca948fc3b44282487dd1e9098a34fa16",
+    "protocol/reader-m2-bindings.schema.json": "c0b186444af2c1e8facaa385f27393d66e6a573be1d1399ba86831be93b339aa",
     "protocol/reader-m2-host.schema.json": "f74615cd4fa59a1d5b284f36cc958fa05c55432e9d9d773a1540c2114de4ea98",
     "protocol/reader-m2-sources.schema.json": "9c18d4b3f6f9d69fa1bfbc2652afca6d247b1f4660dce8a9afc766d041786e60",
     "protocol/reader-m2-source-receipts.schema.json": "ec7eb3696e653992272bd7cbf8117fa525704a73ec384e2183dbec716aa786cc",
@@ -48,12 +26,12 @@
     "protocol/reader-m3-manga.schema.json": "6b4f2724126b1beddd69192908ee690aca37f2b9775d2297c98fcabb49d115a7",
     "protocol/reader-m3-speech.schema.json": "2b4f58a59c1329782fa90bd271217d2187a292171577cc9cb89cac1dbc54fed4",
     "protocol/reader-m3-reading-entry.schema.json": "cb9f04605baf3975d109703c32da3e955aed6957d0f481757645be7a1691641e",
-    "protocol/reader-m4-bindings.schema.json": "6b1d48f92685348c3e27deb3178671af10ff3a8aa3d4e7fbe9c6ffc834971137",
+    "protocol/reader-m4-bindings.schema.json": "04efa843744517f9f71d53804deb0a7ed908f3ac1f70fa4f0190875ce5c2066d",
     "include/reader_core.h": "39bccdedd75e5a81c66053e93f79c23e486e91ef126cc2cb83bea5146d614c99",
-    "theme/registry.json": "466660576f5b656a89ab26b99ed91ae54146b4fce195e920c57cc6ae27c6cc05",
-    "theme/design-metrics.json": "f6593b77aecc04dcca9bb7e28e4bd02ddca61ee963d2619a210fcd01f98cdc3b",
-    "theme/icon-registry.json": "09bfc5ea8e27a07a636da6b689eb933f83e48e9e480b1f3812e4cbd9cffd0d53",
-    "design/source-switch/source-switch.visual.json": "15fcb934931e2715e7aa71f978ad4aed3787af578504b4d71b20da9323f8e3d7",
+    "theme/registry.json": "c54859bece331be98c734f9d3095c66b6d453d8a69a2c8c530db40a86331a333",
+    "theme/design-metrics.json": "c3d3832f3d7ce01dc365aaa796d85f11cfcdd8965a2477df11f75cfe606c5720",
+    "theme/icon-registry.json": "24f1765c290b57db930f293116c983eed1aeac6e18cf5a401f11145bc546585a",
+    "design/source-switch/source-switch.visual.json": "559b2691d9aa808c4423f2eedc3d21514f12703f799575106d7b92a18405c4a7",
     "theme/icons/reader_control_header_chevron.svg": "176f7ea3416d297cf7437ff30b40877e7dc54aeb0fe492153930cb29e2aa1caa",
     "theme/icons/settings_gen_navigation.svg": "ef696bb6844746dd733207c0e436be713ad1eda666681a137dc141ede0440f5d",
     "theme/icons/source_v9_wave.svg": "8bbb986a14152df870b29e30aab9522dc22e6f8656c8bf0516b69f20748bcaa2",
@@ -80,8 +58,9 @@
     "theme/icons/tts_rate.svg": "d1dad6ef80f693ae50547ae945cd591e763817244685edb8f93b3d6d20b0e2c5",
     "theme/icons/tts_system_engine.svg": "2d118efa833f8109307d0aa2f27eb803ea14c4babffcffb0de6aab369a8546b0",
     "theme/icons/tts_online_engine.svg": "38fba472d24377cd6566cd6f493b2c44a5c08df43a9e849b52e789389fb253e6",
-    "scripts/generate-m1-ui.mjs": "036ed5d7e75f57db709e86b4bd67356a74d8aa37e40d6d786f357c4a645cba86",
+    "scripts/generate-m1-ui.mjs": "cc1ba18695501f7ccef56ba3ba1561d26b40853699e824d1bff07cd56bd18c99",
     "scripts/generate-theme-tokens.mjs": "d1d45e180ea1392d9e2b9420d81abe5711ed91f69e8a8e79fbd81ec183a01ed5",
+    "scripts/sync-ui-assets.mjs": "b9a8e12b66165acb5b00efec23657be04a557746c5f314b68906d971992abe1b",
     "reader_ebook_runtime/fixtures/generate-m1-window.py": "dad21aeb7fab6e4c83caaecbb3513a696084646319710b978a16fbe4eb631d78",
     "crates/reader-storage/tests/fixtures/library47-schema.sql": "c7b3bca4ecbe4ef44ab653b0620f45152022ee61fec4a7a758c2bc46e848c097"
   },
@@ -324,43 +303,43 @@
     },
     "Sources/ReaderCoreBridge/Generated/ReaderProtocolModels+CommandParams.swift": {
       "source": "bindings/ios/Sources/ReaderCoreClient/Generated/ReaderProtocolModels+CommandParams.swift",
-      "sha256": "b83d05dea719c71da4dbbdbca17ee24b8786d0b5f93b6506dcfa2e34dec2cf75"
+      "sha256": "da759b06ef92745868298d13faf922e497756a01decae126593e962fe21d5703"
     },
     "Sources/ReaderCoreBridge/Generated/ReaderProtocolModels+M1.swift": {
       "source": "bindings/ios/Sources/ReaderCoreClient/Generated/ReaderProtocolModels+M1.swift",
-      "sha256": "c5467fdd3614d7a5744e345ee92d02c6890f7c3618ac9e28449cd0fa978e5a28"
+      "sha256": "53e190099411008bd3744b08df199d6ac63f0795fb4e0f8b4e7e7b6ed9375a8c"
     },
     "Sources/ReaderCoreBridge/Generated/ReaderProtocolModels+M2.swift": {
       "source": "bindings/ios/Sources/ReaderCoreClient/Generated/ReaderProtocolModels+M2.swift",
-      "sha256": "afec30ff2c74cc7786f5d7fbd2e1c386219f8715765993c783be9ce0cc266b5a"
+      "sha256": "404d8cd42d608066b0b69d47cd9ad4bdc173798b5d8288a33fa438a425467d29"
     },
     "Sources/ReaderCoreBridge/Generated/ReaderProtocolModels+M2Models.swift": {
       "source": "bindings/ios/Sources/ReaderCoreClient/Generated/ReaderProtocolModels+M2Models.swift",
-      "sha256": "166d3f4a7e06dd2376a69ddcc305530c24801e3ad69c68e2e4893ca95e350c48"
+      "sha256": "ad527995fcac0159f19286f4b35433d1796626bd4015e67241550b7f32c22e80"
     },
     "Sources/ReaderCoreBridge/Generated/ReaderProtocolModels+M3.swift": {
       "source": "bindings/ios/Sources/ReaderCoreClient/Generated/ReaderProtocolModels+M3.swift",
-      "sha256": "d4f7320d4957578e421ee3b9203d46284831794e7424f1ca569ff333f1af025c"
+      "sha256": "6ca35163587c2c33847c78e159ca0af376a472add3efb4849cd84cc288a59a77"
     },
     "Sources/ReaderCoreBridge/Generated/ReaderProtocolModels+M4.swift": {
       "source": "bindings/ios/Sources/ReaderCoreClient/Generated/ReaderProtocolModels+M4.swift",
-      "sha256": "743e4209670b4c85fc719fa12b152dc12985252e23a4292dd2e5b5cbcd35fda6"
+      "sha256": "dcfe8c3b5b4c0e2a2007dac32461b5fed31e3c1b9644035a562266ab58b578c8"
     },
     "Sources/ReaderCoreBridge/Generated/ReaderProtocolModels.swift": {
       "source": "bindings/ios/Sources/ReaderCoreClient/Generated/ReaderProtocolModels.swift",
-      "sha256": "c6862d568f38c1b6be10148177dde3babfa95339d90e976104e4729d299ab188"
+      "sha256": "d6d44dc00dc0b3b0339d74ea04f99dae70cb4ecabce074f12f53cb61b4ea3229"
     },
     "Sources/ReaderDesign/Generated/ReaderDesignMetrics.swift": {
       "source": "theme/generated/ios/ReaderDesignMetrics.swift",
-      "sha256": "75e5779127957c5a6b221fa89923eb68b131d2250924010111aabde3cb199e36"
+      "sha256": "6cca49ea5a4c0185081bca1541a990fdd9e19ccc0e51cc8a326a8c9662b347d5"
     },
     "Sources/ReaderDesign/Generated/ReaderIconRegistry.swift": {
       "source": "theme/generated/ios/ReaderIconRegistry.swift",
-      "sha256": "102c2a0bb201c673ecf6c23f5533221ddb2e2c68300ee257d745ca2bbe576321"
+      "sha256": "17a5dbf89ac140a2772cf82d1b5919a54ff5630a32be322ee28a81bc6cbb85e3"
     },
     "Sources/ReaderDesign/Generated/ReaderThemeTokens.swift": {
       "source": "theme/generated/ios/ReaderThemeTokens.swift",
-      "sha256": "3026ced26b53456e626d70600c933e28c0678277872f6ec694a8fb3214603448"
+      "sha256": "3afccf0b352f960089a21ff7e4ca49ae1f818e3b188fd6ef5e6046513aa48a3e"
     },
     "Tests/Fixtures/library47-schema-1.sqlpart": {
       "source": "crates/reader-storage/tests/fixtures/library47-schema.sql",

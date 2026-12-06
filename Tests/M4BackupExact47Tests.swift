@@ -708,36 +708,31 @@ extension M4BackupTests {
         )
         XCTAssertEqual(afterDirectRejection, originalState)
 
-        var rolledBack: M4RestoreRolledBack?
+        var failedWithoutRollback: M4RestoreFailedWithoutRollback?
         do {
             _ = try await service.restore(
                 package: exported.file, password: password
             )
             XCTFail("Exact47 service restore accepted an empty group")
-        } catch let error as M4RestoreRolledBack {
-            rolledBack = error
+        } catch let error as M4RestoreFailedWithoutRollback {
+            failedWithoutRollback = error
         }
-        let originalError = try XCTUnwrap(rolledBack).originalError
+        let originalError = try XCTUnwrap(failedWithoutRollback).originalError
         XCTAssertTrue(originalError.contains("STORAGE_FAILURE"))
-        XCTAssertTrue(
-            originalError.contains(
-                "SOURCE_GROUPS_UNSUPPORTED_BY_EXACT_LIBRARY47"
-            )
-        )
-        let afterRollback = try await librarySnapshot(
+        XCTAssertTrue(originalError.contains("SOURCE_GROUPS_UNSUPPORTED_BY_EXACT_LIBRARY47"))
+        let afterFailure = try await librarySnapshot(
             target.runtime, dataDirectory: target.dataDirectory
         )
-        XCTAssertEqual(afterRollback, originalState)
+        XCTAssertEqual(afterFailure, originalState)
         let journalValue = try await service.readJournal()
         let journal = try XCTUnwrap(journalValue)
-        XCTAssertEqual(journal.parentPhase, .rolledBack)
+        XCTAssertEqual(journal.parentPhase, .failed)
         XCTAssertFalse(journal.requiresResume)
-        let pendingAfterRollback = try await service.pendingJournal()
-        XCTAssertNil(pendingAfterRollback)
+        XCTAssertNotNil(journal.rollbackLiveDatabase)
+        let pendingAfterFailure = try await service.pendingJournal()
+        XCTAssertNil(pendingAfterFailure)
         let backups = try backupFiles(target.dataDirectory)
-        print(
-            "M4_EXACT47_REJECT_BACKUPS count=\(backups.count) "
-                + "directory=\(target.dataDirectory.path)")
+        print("M4_EXACT47_REJECT_BACKUPS count=\(backups.count) directory=\(target.dataDirectory.path)")
         XCTAssertGreaterThanOrEqual(backups.count, 1)
         XCTAssertFalse(journal.resources.contains {
             $0.phase == .persisted || $0.phase == .finalized
@@ -751,7 +746,7 @@ extension M4BackupTests {
         try writeCheckpoint(checkpoint, to: checkpointURL)
         print(
             "M4_EXACT47_REJECT_WRITE pid=\(checkpoint.writerPID) "
-                + "group=\(group) status=rolledBack "
+                + "group=\(group) status=failedWithoutRollback "
                 + "reason=SOURCE_GROUPS_UNSUPPORTED_BY_EXACT_LIBRARY47"
         )
         await donor.close()
@@ -783,7 +778,7 @@ extension M4BackupTests {
         XCTAssertNil(pending)
         let journalValue = try await service.readJournal()
         let journal = try XCTUnwrap(journalValue)
-        XCTAssertEqual(journal.parentPhase, .rolledBack)
+        XCTAssertEqual(journal.parentPhase, .failed)
         XCTAssertFalse(journal.requiresResume)
         let coldOriginal = try await librarySnapshot(
             target.runtime, dataDirectory: target.dataDirectory
@@ -791,7 +786,7 @@ extension M4BackupTests {
         XCTAssertEqual(coldOriginal, checkpoint.originalState)
         print(
             "M4_EXACT47_REJECT_COLD writerPID=\(checkpoint.writerPID) "
-                + "readerPID=\(currentPID) journal=rolledBack original=unchanged"
+                + "readerPID=\(currentPID) journal=failed original=unchanged"
         )
         await target.runtime.close()
     }

@@ -4,7 +4,9 @@ import ReaderCoreBridge
 enum M4RestoreParentPhase: String, Codable, Sendable {
     case prepared
     case failed
+    case reconcileRequired
     case rollbackRequired
+    case rollbackBlocked
     case committedCurrent
     case committedHistorical
     case rolledBack
@@ -50,16 +52,43 @@ struct M4RestoreJournal: Codable, Sendable {
     var parentPhase: M4RestoreParentPhase
     var failure: M4RestoreFailureRecord?
     var resources: [M4RestoreResourceJournal]
+    var rollbackLiveDatabase: M4LiveDatabaseProof?
+
+    init(
+        schemaVersion: Int,
+        operationId: String,
+        packageSha256: String,
+        bundleSha256: String,
+        rollbackBackupId: String,
+        rollbackSha256: String,
+        quarantineRestoredRules: Bool,
+        parentPhase: M4RestoreParentPhase,
+        failure: M4RestoreFailureRecord?,
+        resources: [M4RestoreResourceJournal],
+        rollbackLiveDatabase: M4LiveDatabaseProof? = nil
+    ) {
+        self.schemaVersion = schemaVersion
+        self.operationId = operationId
+        self.packageSha256 = packageSha256
+        self.bundleSha256 = bundleSha256
+        self.rollbackBackupId = rollbackBackupId
+        self.rollbackSha256 = rollbackSha256
+        self.quarantineRestoredRules = quarantineRestoredRules
+        self.parentPhase = parentPhase
+        self.failure = failure
+        self.resources = resources
+        self.rollbackLiveDatabase = rollbackLiveDatabase
+    }
 
     var requiresResume: Bool {
         switch parentPhase {
-        case .prepared, .failed, .rollbackRequired:
+        case .prepared, .reconcileRequired, .rollbackRequired:
             return true
         case .committedCurrent:
             return resources.contains {
                 $0.phase == .pending || $0.phase == .persisted
             }
-        case .committedHistorical, .rolledBack:
+        case .failed, .rollbackBlocked, .committedHistorical, .rolledBack:
             return false
         }
     }

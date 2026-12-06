@@ -31,24 +31,40 @@ public actor M4BackupService {
     let cacheDirectory: URL
     let originalCacheDirectory: URL
     let journalURL: URL
+    let retainedOriginalsDirectory: URL
     let retainedOriginalDirectories: [URL]
+    let liveDatabaseObserver: @Sendable (URL) throws -> M4LiveDatabaseProof
+    private var operationInFlight = false
     private static let maximumResponseBytes = 28 * 1024 * 1024
     private static let maximumPackageBytes = 24 * 1024 * 1024
     private static let maximumRetainedOriginalBytes: Int64 = 64 * 1024 * 1024
 
     public init(
         dataDirectory: URL, runtime: CoreRuntimeActor,
-        retainedOriginalDirectories: [URL]? = nil
+        retainedOriginalsDirectory: URL? = nil,
+        retainedOriginalDirectories: [URL]? = nil,
+        liveDatabaseObserver: @escaping @Sendable (URL) throws -> M4LiveDatabaseProof = M4LiveDatabaseObserver.observe
     ) {
         self.dataDirectory = dataDirectory
         self.runtime = runtime
         cacheDirectory = dataDirectory.appendingPathComponent("m4-backups", isDirectory: true)
         originalCacheDirectory = cacheDirectory.appendingPathComponent("originals", isDirectory: true)
         journalURL = dataDirectory.appendingPathComponent("m4-restore-journal.json")
-        self.retainedOriginalDirectories =
-            retainedOriginalDirectories ?? Self.defaultRetainedOriginalDirectories(
-                for: dataDirectory
-            )
+        let canonicalOriginals = retainedOriginalsDirectory
+            ?? dataDirectory.deletingLastPathComponent().appendingPathComponent("Assets/originals", isDirectory: true)
+        self.retainedOriginalsDirectory = canonicalOriginals
+        let fallbackDirectories = retainedOriginalDirectories
+            ?? Self.defaultRetainedOriginalDirectories(for: dataDirectory)
+        var seen = Set<String>()
+        var ordered: [URL] = []
+        for directory in [canonicalOriginals] + fallbackDirectories {
+            let standardized = directory.standardizedFileURL
+            if seen.insert(standardized.path).inserted {
+                ordered.append(directory)
+            }
+        }
+        self.retainedOriginalDirectories = ordered
+        self.liveDatabaseObserver = liveDatabaseObserver
     }
 
     public func export(password: String) async throws -> LibraryBackupExportReceipt {
@@ -117,6 +133,11 @@ public actor M4BackupService {
         package: URL, password: String, originals: [LibraryRestoreOriginal] = [],
         quarantineRestoredRules: Bool = true
     ) async throws -> LibraryRestoreReceipt {
+        guard !operationInFlight else {
+            throw M4BackupFailure.journalConflict
+        }
+        operationInFlight = true
+        defer { operationInFlight = false }
         if let existing = try readJournal(), existing.requiresResume {
             throw M4BackupFailure.journalConflict
         }
@@ -142,6 +163,7 @@ public actor M4BackupService {
               rollback.schemaUserVersion == 47 else {
             throw M4BackupFailure.invalidEnvelope
         }
+        let liveDatabase = try await observeLiveDatabase()
         let operationId = quarantineRestoredRules
             ? "quarantined-v1-\(UUID().uuidString.lowercased())"
             : UUID().uuidString.lowercased()
@@ -155,7 +177,8 @@ public actor M4BackupService {
             quarantineRestoredRules: quarantineRestoredRules,
             parentPhase: .prepared,
             failure: nil,
-            resources: resources
+            resources: resources,
+            rollbackLiveDatabase: liveDatabase
         )
         try writeJournal(journal)
         return try await continueRestore(
@@ -164,6 +187,11 @@ public actor M4BackupService {
     }
 
     public func resumePending(password: String) async throws -> LibraryRestoreReceipt? {
+        guard !operationInFlight else {
+            throw M4BackupFailure.journalConflict
+        }
+        operationInFlight = true
+        defer { operationInFlight = false }
         guard let journal = try readJournal(), journal.requiresResume else {
             return nil
         }
@@ -176,6 +204,68 @@ public actor M4BackupService {
         }
         return try await continueRestore(
             journal: journal, content: content, password: password
+        )
+    }
+
+    public func observeLiveDatabase() async throws -> M4LiveDatabaseProof {
+        let directory = dataDirectory
+        let observer = liveDatabaseObserver
+        return try await Task.detached {
+            try observer(directory)
+        }.value
+    }
+
+    public func rollbackExplicit(
+        expectedLiveDatabase: M4LiveDatabaseProof
+    ) async throws -> M4PhysicalRollbackReceipt {
+        guard !operationInFlight else {
+            throw M4BackupFailure.journalConflict
+        }
+        operationInFlight = true
+        defer { operationInFlight = false }
+        guard var journal = try readJournal() else {
+            throw M4BackupFailure.rollbackAuthorizationRequired
+        }
+        guard journal.parentPhase == .prepared
+            || journal.parentPhase == .failed
+            || journal.parentPhase == .reconcileRequired else {
+            throw journal.rollbackLiveDatabase == nil
+                ? M4BackupFailure.rollbackAuthorizationRequired
+                : M4BackupFailure.parentHistorical
+        }
+        guard let bound = journal.rollbackLiveDatabase else {
+            throw M4BackupFailure.rollbackAuthorizationRequired
+        }
+        guard bound == expectedLiveDatabase else {
+            throw M4BackupFailure.rollbackLiveDatabaseChanged
+        }
+        let observedLiveDatabase = try await observeLiveDatabase()
+        guard observedLiveDatabase == bound else {
+            throw M4BackupFailure.rollbackLiveDatabaseChanged
+        }
+        let observedParent = try await parentStatus(journal)
+        guard observedParent.status == .missing else {
+            throw M4BackupFailure.parentHistorical
+        }
+        let result = try await runtime.request(
+            ReaderM4.runtimeStorageBackupRestore, .init(
+                backupId: journal.rollbackBackupId,
+                expectedSha256: journal.rollbackSha256
+            )
+        ).value
+        try M4PhysicalRollbackValidation.requireSuccess(
+            result,
+            backupId: journal.rollbackBackupId,
+            expectedSha256: journal.rollbackSha256
+        )
+        journal.parentPhase = .rolledBack
+        journal.failure?.recovery = nil
+        try writeJournal(journal)
+        return M4PhysicalRollbackReceipt(
+            backupId: result.backupId,
+            sha256: result.sha256,
+            revokedResourceGrants: result.revokedResourceGrants,
+            resourceEvidenceRequiringValidation: result.resourceEvidenceRequiringValidation
         )
     }
 
@@ -319,9 +409,11 @@ public actor M4BackupService {
         switch journal.parentPhase {
         case .committedHistorical, .rolledBack:
             throw M4BackupFailure.parentHistorical
+        case .failed, .rollbackBlocked:
+            throw M4BackupFailure.journalConflict
         case .committedCurrent:
             return journal
-        case .prepared, .failed:
+        case .prepared, .reconcileRequired:
             break
         case .rollbackRequired:
             preconditionFailure("rollback-required parent was not reconciled")
@@ -331,7 +423,7 @@ public actor M4BackupService {
         do {
             observed = try await parentStatus(journal)
         } catch {
-            guard journal.parentPhase == .failed else {
+            guard journal.parentPhase == .reconcileRequired else {
                 throw error
             }
             throw M4BackupReconciliationFailure(
@@ -349,22 +441,12 @@ public actor M4BackupService {
             try writeJournal(journal)
             throw M4BackupFailure.parentHistorical
         case .missing:
-            if journal.parentPhase == .failed {
+            if journal.parentPhase == .reconcileRequired {
                 let originalError = journal.failure?.original ?? "restore failed"
-                journal.parentPhase = .rollbackRequired
-                do {
-                    try writeJournal(journal)
-                } catch {
-                    throw M4BackupReconciliationFailure(
-                        originalError: originalError,
-                        reconciliationError:
-                            "rollback-required journal write failed: "
-                            + Self.describe(error)
-                    )
-                }
-                return try await retryVerifiedRollback(
-                    journal, originalError: originalError
-                )
+                journal.parentPhase = .failed
+                journal.failure?.recovery = nil
+                try writeJournal(journal)
+                throw M4RestoreFailedWithoutRollback(originalError: originalError)
             }
             do {
                 let result = try await runtime.request(
@@ -402,7 +484,7 @@ public actor M4BackupService {
         _ initial: M4RestoreJournal, originalError: Error
     ) async throws -> M4RestoreJournal {
         var journal = initial
-        journal.parentPhase = .failed
+        journal.parentPhase = .reconcileRequired
         journal.failure = M4RestoreFailureRecord(
             original: Self.describe(originalError), recovery: nil
         )
@@ -411,7 +493,7 @@ public actor M4BackupService {
         } catch {
             throw M4BackupReconciliationFailure(
                 originalError: Self.describe(originalError),
-                reconciliationError: "failed-journal write failed: \(Self.describe(error))"
+                reconciliationError: "reconcile-journal write failed: \(Self.describe(error))"
             )
         }
         let observed: M4LibraryPackageRestoreStatusData
@@ -436,11 +518,11 @@ public actor M4BackupService {
             try writeJournal(journal)
             throw originalError
         case .missing:
-            journal.parentPhase = .rollbackRequired
+            let description = Self.describe(originalError)
+            journal.parentPhase = .failed
+            journal.failure?.recovery = nil
             try writeJournal(journal)
-            return try await retryVerifiedRollback(
-                journal, originalError: Self.describe(originalError)
-            )
+            throw M4RestoreFailedWithoutRollback(originalError: description)
         }
     }
 
@@ -477,52 +559,11 @@ public actor M4BackupService {
             try writeJournal(journal)
             throw M4BackupFailure.parentHistorical
         case .missing:
-            return try await retryVerifiedRollback(
-                journal,
-                originalError: journal.failure?.original ?? "restore failed"
-            )
-        }
-    }
-
-    private func retryVerifiedRollback(
-        _ initial: M4RestoreJournal, originalError: String
-    ) async throws -> M4RestoreJournal {
-        var journal = initial
-        do {
-            let result = try await runtime.request(
-                ReaderM4.runtimeStorageBackupRestore, .init(
-                    backupId: journal.rollbackBackupId,
-                    expectedSha256: journal.rollbackSha256
-                )
-            ).value
-            try M4PhysicalRollbackValidation.requireSuccess(
-                result,
-                backupId: journal.rollbackBackupId,
-                expectedSha256: journal.rollbackSha256
-            )
-            journal.parentPhase = .rolledBack
-            journal.failure?.recovery = nil
+            journal.parentPhase = .rollbackBlocked
+            journal.failure?.recovery =
+                "Blocked automatic rollback for legacy journal without live DB proof"
             try writeJournal(journal)
-            throw M4RestoreRolledBack(originalError: originalError)
-        } catch let failure as M4RestoreRolledBack {
-            throw failure
-        } catch {
-            journal.parentPhase = .rollbackRequired
-            journal.failure?.recovery = Self.describe(error)
-            do {
-                try writeJournal(journal)
-            } catch {
-                throw M4BackupRollbackFailure(
-                    originalError: originalError,
-                    rollbackError:
-                        "rollback failed and its journal update failed: "
-                        + Self.describe(error)
-                )
-            }
-            throw M4BackupRollbackFailure(
-                originalError: originalError,
-                rollbackError: Self.describe(error)
-            )
+            throw M4BackupFailure.rollbackAuthorizationRequired
         }
     }
 

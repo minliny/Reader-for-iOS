@@ -1,10 +1,10 @@
 // GENERATED FILE — DO NOT EDIT.
 // Generator: scripts/generate-protocol-bindings.mjs
 // Inputs and SHA-256 fingerprints:
-//   protocol/reader-command.schema.json  d11342ef524bf1c05ebe7132dad5b8687377dbe9eaa033ec85b4319fba46a7e7
-//   protocol/reader-event.schema.json  28e5f6e816449c85fba071e1446b066a8b4a1e78a8eead19250e3758501cd1ab
+//   protocol/reader-command.schema.json  a082155f5d35b3a41fea959caf831b042d6977628a6fc09e37d8136878501978
+//   protocol/reader-event.schema.json  26a4bc05746fad1493d29b758ac2d5ec8846c22bcf6de8bf4ccd6340a1cea0a1
 //   protocol/reader-runtime-config.schema.json  7f80c3a548f71ab2b5d4415af83579f03c725cb0bec0fc72a1e7dc6e91368afa
-//   protocol/reader-m2-bindings.schema.json  ad799ac3aa564af6cb837b58203882b9ca948fc3b44282487dd1e9098a34fa16
+//   protocol/reader-m2-bindings.schema.json  c0b186444af2c1e8facaa385f27393d66e6a573be1d1399ba86831be93b339aa
 //   protocol/reader-m2-host.schema.json  f74615cd4fa59a1d5b284f36cc958fa05c55432e9d9d773a1540c2114de4ea98
 //   protocol/reader-m2-sources.schema.json  9c18d4b3f6f9d69fa1bfbc2652afca6d247b1f4660dce8a9afc766d041786e60
 //   protocol/reader-m2-source-receipts.schema.json  ec7eb3696e653992272bd7cbf8117fa525704a73ec384e2183dbec716aa786cc
@@ -15,7 +15,7 @@
 //   protocol/reader-m3-manga.schema.json  6b4f2724126b1beddd69192908ee690aca37f2b9775d2297c98fcabb49d115a7
 //   protocol/reader-m3-speech.schema.json  2b4f58a59c1329782fa90bd271217d2187a292171577cc9cb89cac1dbc54fed4
 //   protocol/reader-m3-reading-entry.schema.json  cb9f04605baf3975d109703c32da3e955aed6957d0f481757645be7a1691641e
-//   protocol/reader-m4-bindings.schema.json  6b1d48f92685348c3e27deb3178671af10ff3a8aa3d4e7fbe9c6ffc834971137
+//   protocol/reader-m4-bindings.schema.json  04efa843744517f9f71d53804deb0a7ed908f3ac1f70fa4f0190875ce5c2066d
 // Module: ReaderCoreClient / Generated. Types are Codable + Sendable so a
 // host can hand them between its own queues without shared mutable state.
 
@@ -65,6 +65,8 @@ public enum ReaderM2 {
     public static let cacheChapterMaterializationReport = ReaderRPC<M2CacheChapterMaterializationReportParams, M2CacheChapterMaterializationReportData>(method: .cacheChapterMaterializationReport)
     public static let cacheStorageSummary = ReaderRPC<M2CacheStorageParams, M2CacheStorageData>(method: .cacheStorageSummary)
     public static let cacheStorageCleanup = ReaderRPC<M2CacheStorageParams, M2CacheStorageData>(method: .cacheStorageCleanup)
+    public static let cacheStorageCleanupOperationQuery = ReaderRPC<M2CacheStorageCleanupOperationQueryParams, M2CacheStorageCleanupOperationReceipt>(method: .cacheStorageCleanupOperationQuery)
+    public static let cacheStorageCleanupOperationSettle = ReaderRPC<M2CacheStorageCleanupOperationSettleParams, M2CacheStorageCleanupOperationReceipt>(method: .cacheStorageCleanupOperationSettle)
     public static let readingDirectoryViewOpenV2 = ReaderRPC<M2DirectoryViewOpenParamsV2, M2DirectoryViewOpenDataV2>(method: .readingDirectoryViewOpenV2)
     public static let readingDirectoryViewPageV2 = ReaderRPC<M2DirectoryViewPageParamsV2, M2DirectoryViewPageDataV2>(method: .readingDirectoryViewPageV2)
     public static let readingDirectoryTargetResolveV2 = ReaderRPC<M2DirectoryTargetResolveParamsV2, M2DirectoryTargetResolveDataV2>(method: .readingDirectoryTargetResolveV2)
@@ -3128,6 +3130,7 @@ public struct M2CacheBookStatusData: Codable, Sendable {
     public let sourceId: String
     public let bookId: String
     public let tocAvailable: Bool
+    public let chapterStatesIncluded: Bool?
     public let chapterCount: Int64
     public let chapters: [M2CacheChapterStatusData]
     public let cachedCount: Int64
@@ -3140,7 +3143,7 @@ public struct M2CacheBookStatusData: Codable, Sendable {
     public let globalStats: M2CacheGlobalStatsData
     public let readableChapterCount: Int64?
 
-    public init(sourceVersion: String? = nil, catalogAt: Int64? = nil, catalogVersion: String? = nil, contextVersion: String? = nil, continuationVariables: [String: String]? = nil, sourceId: String, bookId: String, tocAvailable: Bool, chapterCount: Int64, chapters: [M2CacheChapterStatusData], cachedCount: Int64, queuedCount: Int64, inProgressCount: Int64, completedCount: Int64, failedCount: Int64, cancelledCount: Int64, missingCount: Int64, globalStats: M2CacheGlobalStatsData, readableChapterCount: Int64? = nil) {
+    public init(sourceVersion: String? = nil, catalogAt: Int64? = nil, catalogVersion: String? = nil, contextVersion: String? = nil, continuationVariables: [String: String]? = nil, sourceId: String, bookId: String, tocAvailable: Bool, chapterStatesIncluded: Bool? = nil, chapterCount: Int64, chapters: [M2CacheChapterStatusData], cachedCount: Int64, queuedCount: Int64, inProgressCount: Int64, completedCount: Int64, failedCount: Int64, cancelledCount: Int64, missingCount: Int64, globalStats: M2CacheGlobalStatsData, readableChapterCount: Int64? = nil) {
         self.sourceVersion = sourceVersion
         self.catalogAt = catalogAt
         self.catalogVersion = catalogVersion
@@ -3149,6 +3152,7 @@ public struct M2CacheBookStatusData: Codable, Sendable {
         self.sourceId = sourceId
         self.bookId = bookId
         self.tocAvailable = tocAvailable
+        self.chapterStatesIncluded = chapterStatesIncluded
         self.chapterCount = chapterCount
         self.chapters = chapters
         self.cachedCount = cachedCount
@@ -3297,8 +3301,10 @@ public struct M2CacheStorageParams: Codable, Sendable {
     public let hostImageChapters: [M2CacheStorageImageChapter]?
     public let completedQueueAfter: M2CacheStorageChapter?
     public let contentScope: M2CacheStorageParamsContentScope?
+    public let operationId: String?
+    public let sequence: Int64?
 
-    public init(retainCompletedQueue: Bool? = nil, retainedChapters: [M2CacheStorageChapter]? = nil, protectedChapters: [M2CacheStorageChapter]? = nil, reason: M2CacheStorageParamsReason? = nil, nowSeconds: Int64? = nil, ttlSeconds: Int64? = nil, capacityBytes: Int64? = nil, hostImageChapters: [M2CacheStorageImageChapter]? = nil, completedQueueAfter: M2CacheStorageChapter? = nil, contentScope: M2CacheStorageParamsContentScope? = nil) {
+    public init(retainCompletedQueue: Bool? = nil, retainedChapters: [M2CacheStorageChapter]? = nil, protectedChapters: [M2CacheStorageChapter]? = nil, reason: M2CacheStorageParamsReason? = nil, nowSeconds: Int64? = nil, ttlSeconds: Int64? = nil, capacityBytes: Int64? = nil, hostImageChapters: [M2CacheStorageImageChapter]? = nil, completedQueueAfter: M2CacheStorageChapter? = nil, contentScope: M2CacheStorageParamsContentScope? = nil, operationId: String? = nil, sequence: Int64? = nil) {
         self.retainCompletedQueue = retainCompletedQueue
         self.retainedChapters = retainedChapters
         self.protectedChapters = protectedChapters
@@ -3309,5 +3315,26 @@ public struct M2CacheStorageParams: Codable, Sendable {
         self.hostImageChapters = hostImageChapters
         self.completedQueueAfter = completedQueueAfter
         self.contentScope = contentScope
+        self.operationId = operationId
+        self.sequence = sequence
     }
+}
+
+public struct M2CacheStorageChapter: Codable, Sendable {
+    public let sourceId: String
+    public let bookId: String
+    public let chapterIndex: Int64
+
+    public init(sourceId: String, bookId: String, chapterIndex: Int64) {
+        self.sourceId = sourceId
+        self.bookId = bookId
+        self.chapterIndex = chapterIndex
+    }
+}
+
+/// Wire values of M2CacheStorageParamsReason.
+public enum M2CacheStorageParamsReason: String, Codable, Sendable, CaseIterable {
+    case clear = "clear"
+    case expiry = "expiry"
+    case capacity = "capacity"
 }

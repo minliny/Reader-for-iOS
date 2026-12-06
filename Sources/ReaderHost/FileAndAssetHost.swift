@@ -149,7 +149,7 @@ public actor FileAndAssetHost {
         try FileManager.default.removeItem(at: root.appending(path: "BookmarkOperation.json"))
     }
 
-    private func folder(_ name: String) throws -> URL {
+    func folder(_ name: String) throws -> URL {
         let path = root.appendingPathComponent(name, isDirectory: true)
         try FileManager.default.createDirectory(at: path, withIntermediateDirectories: true)
         return path

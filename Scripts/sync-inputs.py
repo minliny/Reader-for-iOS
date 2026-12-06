@@ -44,7 +44,7 @@ def main():
     manifest_harmony_drift = {
         "declared": manifest["harmonyCommit"],
         "pinned": pin["harmony"],
-    } if manifest["harmonyCommit"] != pin["harmony"] else None
+    } if "harmonyCommit" in manifest and manifest["harmonyCommit"] != pin["harmony"] else None
     manifest_drift = {}
     for group in ("designInputs", "generatedDesign", "productionResources", "testResources", "toolInputs"):
         for path, declared in manifest.get(group, {}).items():

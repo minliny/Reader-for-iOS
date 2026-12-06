@@ -1,6 +1,6 @@
 // GENERATED FILE — DO NOT EDIT.
 // Generator: scripts/generate-m1-ui.mjs
-// Input: theme/icon-registry.json  09bfc5ea8e27a07a636da6b689eb933f83e48e9e480b1f3812e4cbd9cffd0d53
+// Input: theme/icon-registry.json  24f1765c290b57db930f293116c983eed1aeac6e18cf5a401f11145bc546585a
 
 public struct ReaderIconMapping: Sendable {
     public let systemName: String?
@@ -21,8 +21,8 @@ public enum ReaderIconRegistry {
     public static let previousChapter = ReaderIconMapping(systemName: "chevron.backward", assetName: nil, tintRole: nil)
     public static let nextChapter = ReaderIconMapping(systemName: "chevron.forward", assetName: nil, tintRole: nil)
     public static let readingAppearance = ReaderIconMapping(systemName: "textformat.size", assetName: nil, tintRole: nil)
-    public static let readerControlHeaderChevron = ReaderIconMapping(systemName: nil, assetName: "reader_control_header_chevron.svg", tintRole: "app.icon.reader_control_header_chevron.2F6373")
-    public static let settingsNavigation = ReaderIconMapping(systemName: nil, assetName: "settings_gen_navigation.svg", tintRole: "app.icon.settings_gen_navigation.2D4A3E")
+    public static let readerControlHeaderChevron = ReaderIconMapping(systemName: nil, assetName: "reader_control_header_chevron.svg", tintRole: "TOK_GREEN")
+    public static let settingsNavigation = ReaderIconMapping(systemName: nil, assetName: "settings_gen_navigation.svg", tintRole: "TOK_GREEN")
     public static let search = ReaderIconMapping(systemName: "magnifyingglass", assetName: nil, tintRole: nil)
     public static let filter = ReaderIconMapping(systemName: "line.3.horizontal.decrease", assetName: nil, tintRole: nil)
     public static let history = ReaderIconMapping(systemName: "clock.arrow.circlepath", assetName: nil, tintRole: nil)
@@ -53,7 +53,7 @@ public enum ReaderIconRegistry {
     public static let sourceExport = ReaderIconMapping(systemName: nil, assetName: "source_v9_upload.svg", tintRole: "app.sourceUi.primary")
     public static let sourceLoginUnknown = ReaderIconMapping(systemName: nil, assetName: "source_v9_question.svg", tintRole: "app.sourceUi.muted")
     public static let sourceLoginSecure = ReaderIconMapping(systemName: nil, assetName: "source_login_lock.svg", tintRole: "app.sourceUi.muted")
-    public static let sourceSwitch = ReaderIconMapping(systemName: nil, assetName: "source_switch.svg", tintRole: "app.icon.rc_switch_horizontal.1F1B17")
+    public static let sourceSwitch = ReaderIconMapping(systemName: nil, assetName: "source_switch.svg", tintRole: "TOK_INK")
     public static let mangaImageUnavailable = ReaderIconMapping(systemName: nil, assetName: "manga_image_unavailable.svg", tintRole: "TOK_MUTED")
     public static let mangaReadingVertical = ReaderIconMapping(systemName: nil, assetName: "manga_reading_vertical.svg", tintRole: "TOK_MUTED")
     public static let mangaReadingVerticalSelected = ReaderIconMapping(systemName: nil, assetName: "manga_reading_vertical.svg", tintRole: "TOK_ON_PRIMARY")
@@ -64,16 +64,16 @@ public enum ReaderIconRegistry {
     public static let mangaInk = ReaderIconMapping(systemName: nil, assetName: "manga_ink.svg", tintRole: "TOK_MUTED")
     public static let mangaInkSelected = ReaderIconMapping(systemName: nil, assetName: "manga_ink.svg", tintRole: "TOK_ON_PRIMARY")
     public static let mangaLocate = ReaderIconMapping(systemName: nil, assetName: "manga_locate.svg", tintRole: "TOK_PRIMARY_TEXT")
-    public static let ttsHeadphones = ReaderIconMapping(systemName: nil, assetName: "tts_headphones.svg", tintRole: "app.icon.reader_tts_headphones.2F6373")
-    public static let ttsCapsulePlay = ReaderIconMapping(systemName: nil, assetName: "tts_capsule_play.svg", tintRole: "app.icon.reader_session_play.FFFAF4")
-    public static let ttsCapsulePause = ReaderIconMapping(systemName: nil, assetName: "tts_capsule_pause.svg", tintRole: "app.icon.reader_session_pause.FFFAF4")
-    public static let ttsPrevious = ReaderIconMapping(systemName: nil, assetName: "tts_previous.svg", tintRole: "app.icon.reader_tts_make_previous.332C25")
-    public static let ttsNext = ReaderIconMapping(systemName: nil, assetName: "tts_next.svg", tintRole: "app.icon.reader_tts_make_next.332C25")
-    public static let ttsPlay = ReaderIconMapping(systemName: nil, assetName: "tts_play.svg", tintRole: "app.icon.reader_tts_make_play.FFFAF4")
-    public static let ttsPause = ReaderIconMapping(systemName: nil, assetName: "tts_pause.svg", tintRole: "app.icon.reader_tts_make_pause.FFFAF4")
-    public static let ttsStop = ReaderIconMapping(systemName: nil, assetName: "tts_stop.svg", tintRole: "app.icon.reader_tts_make_stop.A8543A")
-    public static let ttsTimer = ReaderIconMapping(systemName: nil, assetName: "tts_timer.svg", tintRole: "app.icon.reader_tts_clock.2F6373")
-    public static let ttsRate = ReaderIconMapping(systemName: nil, assetName: "tts_rate.svg", tintRole: "app.icon.reader_tts_rate.2F6373")
-    public static let ttsSystemEngine = ReaderIconMapping(systemName: nil, assetName: "tts_system_engine.svg", tintRole: "app.icon.reader_tts_system_engine.1F3528")
-    public static let ttsOnlineEngine = ReaderIconMapping(systemName: nil, assetName: "tts_online_engine.svg", tintRole: "app.icon.reader_tts_online_engine.756F69")
+    public static let ttsHeadphones = ReaderIconMapping(systemName: nil, assetName: "tts_headphones.svg", tintRole: "app.tts.playback")
+    public static let ttsCapsulePlay = ReaderIconMapping(systemName: nil, assetName: "tts_capsule_play.svg", tintRole: "app.sessionCapsule.onPrimary")
+    public static let ttsCapsulePause = ReaderIconMapping(systemName: nil, assetName: "tts_capsule_pause.svg", tintRole: "app.sessionCapsule.onPrimary")
+    public static let ttsPrevious = ReaderIconMapping(systemName: nil, assetName: "tts_previous.svg", tintRole: "app.sessionCapsule.ink")
+    public static let ttsNext = ReaderIconMapping(systemName: nil, assetName: "tts_next.svg", tintRole: "app.sessionCapsule.ink")
+    public static let ttsPlay = ReaderIconMapping(systemName: nil, assetName: "tts_play.svg", tintRole: "app.tts.onPrimary")
+    public static let ttsPause = ReaderIconMapping(systemName: nil, assetName: "tts_pause.svg", tintRole: "app.tts.onPrimary")
+    public static let ttsStop = ReaderIconMapping(systemName: nil, assetName: "tts_stop.svg", tintRole: "app.tts.error")
+    public static let ttsTimer = ReaderIconMapping(systemName: nil, assetName: "tts_timer.svg", tintRole: "app.tts.playback")
+    public static let ttsRate = ReaderIconMapping(systemName: nil, assetName: "tts_rate.svg", tintRole: "app.tts.playback")
+    public static let ttsSystemEngine = ReaderIconMapping(systemName: nil, assetName: "tts_system_engine.svg", tintRole: "app.tts.playback")
+    public static let ttsOnlineEngine = ReaderIconMapping(systemName: nil, assetName: "tts_online_engine.svg", tintRole: "TOK_MUTED")
 }

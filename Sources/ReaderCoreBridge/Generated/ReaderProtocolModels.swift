@@ -1,10 +1,10 @@
 // GENERATED FILE — DO NOT EDIT.
 // Generator: scripts/generate-protocol-bindings.mjs
 // Inputs and SHA-256 fingerprints:
-//   protocol/reader-command.schema.json  d11342ef524bf1c05ebe7132dad5b8687377dbe9eaa033ec85b4319fba46a7e7
-//   protocol/reader-event.schema.json  28e5f6e816449c85fba071e1446b066a8b4a1e78a8eead19250e3758501cd1ab
+//   protocol/reader-command.schema.json  a082155f5d35b3a41fea959caf831b042d6977628a6fc09e37d8136878501978
+//   protocol/reader-event.schema.json  26a4bc05746fad1493d29b758ac2d5ec8846c22bcf6de8bf4ccd6340a1cea0a1
 //   protocol/reader-runtime-config.schema.json  7f80c3a548f71ab2b5d4415af83579f03c725cb0bec0fc72a1e7dc6e91368afa
-//   protocol/reader-m2-bindings.schema.json  ad799ac3aa564af6cb837b58203882b9ca948fc3b44282487dd1e9098a34fa16
+//   protocol/reader-m2-bindings.schema.json  c0b186444af2c1e8facaa385f27393d66e6a573be1d1399ba86831be93b339aa
 //   protocol/reader-m2-host.schema.json  f74615cd4fa59a1d5b284f36cc958fa05c55432e9d9d773a1540c2114de4ea98
 //   protocol/reader-m2-sources.schema.json  9c18d4b3f6f9d69fa1bfbc2652afca6d247b1f4660dce8a9afc766d041786e60
 //   protocol/reader-m2-source-receipts.schema.json  ec7eb3696e653992272bd7cbf8117fa525704a73ec384e2183dbec716aa786cc
@@ -15,7 +15,7 @@
 //   protocol/reader-m3-manga.schema.json  6b4f2724126b1beddd69192908ee690aca37f2b9775d2297c98fcabb49d115a7
 //   protocol/reader-m3-speech.schema.json  2b4f58a59c1329782fa90bd271217d2187a292171577cc9cb89cac1dbc54fed4
 //   protocol/reader-m3-reading-entry.schema.json  cb9f04605baf3975d109703c32da3e955aed6957d0f481757645be7a1691641e
-//   protocol/reader-m4-bindings.schema.json  6b1d48f92685348c3e27deb3178671af10ff3a8aa3d4e7fbe9c6ffc834971137
+//   protocol/reader-m4-bindings.schema.json  04efa843744517f9f71d53804deb0a7ed908f3ac1f70fa4f0190875ce5c2066d
 // Module: ReaderCoreClient / Generated. Types are Codable + Sendable so a
 // host can hand them between its own queues without shared mutable state.
 
@@ -69,7 +69,7 @@ public enum ReaderJSONValue: Codable, Sendable, Equatable {
     }
 }
 
-/// Every command method declared by reader-command.schema.json (257).
+/// Every command method declared by reader-command.schema.json (261).
 public enum ReaderCommandMethod: String, Codable, Sendable, CaseIterable {
     case bookHighlightCreate = "book-highlight.create"
     case bookHighlightUpdate = "book-highlight.update"
@@ -104,6 +104,8 @@ public enum ReaderCommandMethod: String, Codable, Sendable, CaseIterable {
     case cacheDownloadPause = "cache.download.pause"
     case cacheDownloadResume = "cache.download.resume"
     case cacheStorageCleanup = "cache.storage.cleanup"
+    case cacheStorageCleanupOperationQuery = "cache.storage.cleanup.operation.query"
+    case cacheStorageCleanupOperationSettle = "cache.storage.cleanup.operation.settle"
     case cacheStorageSummary = "cache.storage.summary"
     case changeBookSource = "change.bookSource"
     case changeCover = "change.cover"
@@ -129,6 +131,8 @@ public enum ReaderCommandMethod: String, Codable, Sendable, CaseIterable {
     case importParse = "import.parse"
     case importPersist = "import.persist"
     case importRollback = "import.rollback"
+    case importTransactionQuery = "import.transaction.query"
+    case libraryPackageExport = "library.package.export"
     case libraryPackageInspect = "library.package.inspect"
     case libraryPackageRestoreApply = "library.package.restore.apply"
     case libraryPackageRestoreStatus = "library.package.restore.status"
@@ -394,7 +398,6 @@ public enum ReaderAdvertisedCapabilities {
         "http.execute",
         "runtime.config.v1",
         "remote.reading.v1",
-        "rss.v1",
         "sync.v1",
         "local_book.v1",
         "bookshelf.v1",
@@ -430,7 +433,6 @@ public enum ReaderAdvertisedCapabilities {
         "source.group.metadata.v1",
         "rules.mutation.source-groups.v1",
         "bookshelf.removalMutation.v1",
-        "rules.mutation.rss-management.v1",
         "rules.mutation.directory-rules.v1",
         "library.metadataRestore.status.v1",
         "library.metadataRestore.apply.v1",
@@ -447,6 +449,7 @@ public enum ReaderAdvertisedCapabilities {
         "source.check.report.clear.v1",
         "source.import.conditional.v1",
         "source.list.summary.v1",
+        "cache.storage.cleanup.operation.v1",
     ]
 }
 
@@ -482,9 +485,13 @@ public enum ReaderResultDataDefs {
         "cache.download.pause": "CacheDownloadTaskResult",
         "cache.download.resume": "CacheDownloadTaskResult",
         "cache.storage.cleanup": "CacheStorageData",
+        "cache.storage.cleanup.operation.query": "CacheStorageCleanupOperationReceipt",
+        "cache.storage.cleanup.operation.settle": "CacheStorageCleanupOperationReceipt",
         "cache.storage.summary": "CacheStorageData",
         "chapter.content": "ChapterContentData",
         "core.info": "CoreInfoData",
+        "import.transaction.query": "ImportTransactionQueryData",
+        "library.package.export": "LibraryPackageExportData",
         "library.package.inspect": "LibraryPackageInspectData",
         "library.package.restore.apply": "LibraryPackageRestoreApplyData",
         "library.package.restore.status": "LibraryPackageRestoreStatusData",

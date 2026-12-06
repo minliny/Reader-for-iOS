@@ -1,6 +1,6 @@
 // GENERATED FILE — DO NOT EDIT.
 // Generator: scripts/generate-m1-ui.mjs
-// Input: theme/design-metrics.json  f6593b77aecc04dcca9bb7e28e4bd02ddca61ee963d2619a210fcd01f98cdc3b
+// Input: theme/design-metrics.json  c3d3832f3d7ce01dc365aaa796d85f11cfcdd8965a2477df11f75cfe606c5720
 
 public enum ReaderTypographyFamily: Sendable { case ui, literary }
 public struct ReaderTypographyMetric: Sendable {
@@ -54,13 +54,13 @@ public enum ReaderDesignMetrics {
     public static let sourceRowIconSize: Int = 34
     public static let sourceStatusChipGap: Int = 5
     public static let sourceRowLoginStatusWidth: Int = 58
-    public static let sourceRowLoginStatusHeight: Int = 26
+    public static let sourceRowLoginStatusHeight: Int = 28
     public static let sourceFormFieldHeight: Int = 40
     public static let sourceImportStepDiameter: Int = 20
     public static let sourceImportPasteHeight: Int = 168
-    public static let sourceCheckActionSize: Int = 28
+    public static let sourceCheckActionSize: Int = 32
     public static let sourceCheckStageBadgeWidth: Int = 29
-    public static let sourceCheckStageBadgeHeight: Int = 24
+    public static let sourceCheckStageBadgeHeight: Int = 26
     public static let sourceCheckStatusDotSize: Int = 8
     public static let sourceTransferBadgeRadius: Int = 5
     public static let sourceTransferBadgeInlinePadding: Int = 6
@@ -72,7 +72,7 @@ public enum ReaderDesignMetrics {
     public static let downloadCoverWidth: Int = 54
     public static let downloadCoverHeight: Int = 80
     public static let downloadCoverRadius: Int = 5
-    public static let downloadStatusHeight: Int = 28
+    public static let downloadStatusHeight: Int = 30
     public static let downloadChapterRowHeight: Int = 53
     public static let mangaToolbarMinHeight: Int = 52
     public static let mangaToolbarTopInset: Int = 10
@@ -114,7 +114,7 @@ public enum ReaderDesignMetrics {
     public static let ttsConfigChoiceVoiceBadgeWidth: Int = 34
     public static let ttsConfigFormInlinePadding: Int = 18
     public static let ttsConfigFormSectionGap: Int = 14
-    public static let sourceSwitchDrawerRadius: Int = 22
+    public static let sourceSwitchDrawerRadius: Int = 24
     public static let sourceSwitchDrawerMaxWidth: Int = 390
     public static let sourceSwitchRowHeight: Int = 50
     public static let sourceSwitchTimingColumnWidth: Int = 72
@@ -139,55 +139,55 @@ public enum ReaderDesignMetrics {
     public static let shelfChapter = ReaderTypographyMetric(fontSize: 12.0, lineHeight: 16.0, weight: 400, family: .ui)
     public static let shelfProgress = ReaderTypographyMetric(fontSize: 11.0, lineHeight: 14.0, weight: 400, family: .ui)
     public static let readerBody = ReaderTypographyMetric(fontSize: 18.0, lineHeight: 35.28, weight: 400, family: .literary)
-    public static let readerControlBookTitle = ReaderTypographyMetric(fontSize: 16.0, lineHeight: 19.2, weight: 700, family: .ui)
-    public static let readerControlChapterTitle = ReaderTypographyMetric(fontSize: 13.0, lineHeight: 16.25, weight: 700, family: .ui)
-    public static let readerControlChapterSource = ReaderTypographyMetric(fontSize: 12.0, lineHeight: 14.4, weight: 400, family: .ui)
+    public static let readerControlBookTitle = ReaderTypographyMetric(fontSize: 16.0, lineHeight: 22.0, weight: 700, family: .ui)
+    public static let readerControlChapterTitle = ReaderTypographyMetric(fontSize: 14.0, lineHeight: 20.0, weight: 700, family: .ui)
+    public static let readerControlChapterSource = ReaderTypographyMetric(fontSize: 12.0, lineHeight: 18.0, weight: 400, family: .ui)
     public static let searchFieldText = ReaderTypographyMetric(fontSize: 14.0, lineHeight: 21.0, weight: 400, family: .ui)
     public static let sourceFilterFieldText = ReaderTypographyMetric(fontSize: 13.0, lineHeight: 18.0, weight: 400, family: .ui)
     public static let onlineBookResultTitle = ReaderTypographyMetric(fontSize: 16.0, lineHeight: 24.0, weight: 700, family: .ui)
-    public static let searchResultAuthor = ReaderTypographyMetric(fontSize: 10.5, lineHeight: 16.3, weight: 400, family: .ui)
-    public static let searchResultChapter = ReaderTypographyMetric(fontSize: 10.0, lineHeight: 16.0, weight: 400, family: .ui)
-    public static let searchResultIntro = ReaderTypographyMetric(fontSize: 11.0, lineHeight: 18.7, weight: 400, family: .ui)
-    public static let searchResultTag = ReaderTypographyMetric(fontSize: 9.5, lineHeight: 15.2, weight: 400, family: .ui)
+    public static let searchResultAuthor = ReaderTypographyMetric(fontSize: 12.0, lineHeight: 18.0, weight: 400, family: .ui)
+    public static let searchResultChapter = ReaderTypographyMetric(fontSize: 12.0, lineHeight: 18.0, weight: 400, family: .ui)
+    public static let searchResultIntro = ReaderTypographyMetric(fontSize: 13.0, lineHeight: 19.0, weight: 400, family: .ui)
+    public static let searchResultTag = ReaderTypographyMetric(fontSize: 11.0, lineHeight: 15.0, weight: 400, family: .ui)
     public static let onlineDetailTitle = ReaderTypographyMetric(fontSize: 20.0, lineHeight: 26.0, weight: 700, family: .ui)
     public static let onlineDetailWideTitle = ReaderTypographyMetric(fontSize: 18.0, lineHeight: 23.0, weight: 700, family: .ui)
     public static let onlineReadingMetadata = ReaderTypographyMetric(fontSize: 13.0, lineHeight: 20.0, weight: 400, family: .ui)
     public static let compactMetadata = ReaderTypographyMetric(fontSize: 11.0, lineHeight: 18.0, weight: 400, family: .ui)
     public static let onlineDetailSummary = ReaderTypographyMetric(fontSize: 13.0, lineHeight: 24.0, weight: 400, family: .ui)
-    public static let onlineDetailAction = ReaderTypographyMetric(fontSize: 13.0, lineHeight: 14.3, weight: 700, family: .ui)
+    public static let onlineDetailAction = ReaderTypographyMetric(fontSize: 13.0, lineHeight: 18.0, weight: 700, family: .ui)
     public static let sourceRowTitle = ReaderTypographyMetric(fontSize: 14.0, lineHeight: 22.0, weight: 500, family: .ui)
-    public static let sourceStatusText = ReaderTypographyMetric(fontSize: 11.0, lineHeight: 16.0, weight: 400, family: .ui)
-    public static let sourceTransferBadgeText = ReaderTypographyMetric(fontSize: 10.0, lineHeight: 16.0, weight: 500, family: .ui)
+    public static let sourceStatusText = ReaderTypographyMetric(fontSize: 12.0, lineHeight: 18.0, weight: 400, family: .ui)
+    public static let sourceTransferBadgeText = ReaderTypographyMetric(fontSize: 11.0, lineHeight: 15.0, weight: 500, family: .ui)
     public static let sourceSwitchHeading = ReaderTypographyMetric(fontSize: 24.0, lineHeight: 32.4, weight: 700, family: .ui)
     public static let sourceSwitchBookTitle = ReaderTypographyMetric(fontSize: 18.0, lineHeight: 25.2, weight: 700, family: .ui)
     public static let sourceSwitchCandidateName = ReaderTypographyMetric(fontSize: 14.0, lineHeight: 20.0, weight: 500, family: .ui)
     public static let sourceLoginTitle = ReaderTypographyMetric(fontSize: 14.5, lineHeight: 21.75, weight: 700, family: .ui)
-    public static let sourceLoginAddress = ReaderTypographyMetric(fontSize: 10.5, lineHeight: 15.75, weight: 400, family: .ui)
+    public static let sourceLoginAddress = ReaderTypographyMetric(fontSize: 12.0, lineHeight: 18.0, weight: 400, family: .ui)
     public static let sourceLoginControlLabel = ReaderTypographyMetric(fontSize: 12.0, lineHeight: 18.0, weight: 500, family: .ui)
     public static let downloadControl = ReaderTypographyMetric(fontSize: 12.0, lineHeight: 21.0, weight: 400, family: .ui)
-    public static let downloadMetadata = ReaderTypographyMetric(fontSize: 11.0, lineHeight: 21.0, weight: 400, family: .ui)
+    public static let downloadMetadata = ReaderTypographyMetric(fontSize: 12.0, lineHeight: 18.0, weight: 400, family: .ui)
     public static let downloadSectionLabel = ReaderTypographyMetric(fontSize: 13.0, lineHeight: 21.0, weight: 400, family: .ui)
     public static let downloadSheetTitle = ReaderTypographyMetric(fontSize: 18.0, lineHeight: 26.0, weight: 700, family: .ui)
     public static let downloadChapterTitle = ReaderTypographyMetric(fontSize: 12.0, lineHeight: 21.0, weight: 500, family: .ui)
     public static let mangaToolbarTitle = ReaderTypographyMetric(fontSize: 17.0, lineHeight: 25.5, weight: 700, family: .ui)
-    public static let mangaToolbarChapter = ReaderTypographyMetric(fontSize: 11.0, lineHeight: 16.5, weight: 400, family: .ui)
-    public static let mangaPageIndicator = ReaderTypographyMetric(fontSize: 10.0, lineHeight: 15.0, weight: 400, family: .ui)
+    public static let mangaToolbarChapter = ReaderTypographyMetric(fontSize: 12.0, lineHeight: 18.0, weight: 400, family: .ui)
+    public static let mangaPageIndicator = ReaderTypographyMetric(fontSize: 11.0, lineHeight: 15.0, weight: 400, family: .ui)
     public static let mangaControlSection = ReaderTypographyMetric(fontSize: 13.0, lineHeight: 21.0, weight: 700, family: .ui)
     public static let mangaChapterEndLabel = ReaderTypographyMetric(fontSize: 13.0, lineHeight: 20.0, weight: 500, family: .ui)
-    public static let ttsCapsuleLabel = ReaderTypographyMetric(fontSize: 10.0, lineHeight: 12.5, weight: 700, family: .ui)
+    public static let ttsCapsuleLabel = ReaderTypographyMetric(fontSize: 11.0, lineHeight: 15.0, weight: 700, family: .ui)
     public static let ttsPlaybackQuickLabel = ReaderTypographyMetric(fontSize: 13.0, lineHeight: 16.0, weight: 700, family: .ui)
-    public static let ttsPlaybackVoice = ReaderTypographyMetric(fontSize: 11.0, lineHeight: 16.0, weight: 500, family: .ui)
-    public static let ttsPlaybackStopLabel = ReaderTypographyMetric(fontSize: 11.0, lineHeight: 11.0, weight: 500, family: .ui)
-    public static let ttsPlaybackStatus = ReaderTypographyMetric(fontSize: 10.0, lineHeight: 12.0, weight: 400, family: .ui)
-    public static let ttsPlaybackPreset = ReaderTypographyMetric(fontSize: 12.0, lineHeight: 12.0, weight: 500, family: .ui)
+    public static let ttsPlaybackVoice = ReaderTypographyMetric(fontSize: 12.0, lineHeight: 18.0, weight: 500, family: .ui)
+    public static let ttsPlaybackStopLabel = ReaderTypographyMetric(fontSize: 12.0, lineHeight: 16.0, weight: 500, family: .ui)
+    public static let ttsPlaybackStatus = ReaderTypographyMetric(fontSize: 11.0, lineHeight: 15.0, weight: 400, family: .ui)
+    public static let ttsPlaybackPreset = ReaderTypographyMetric(fontSize: 12.0, lineHeight: 16.0, weight: 500, family: .ui)
     public static let ttsConfigPickerTitle = ReaderTypographyMetric(fontSize: 12.0, lineHeight: 18.0, weight: 700, family: .ui)
     public static let ttsConfigManagerTitle = ReaderTypographyMetric(fontSize: 15.0, lineHeight: 22.5, weight: 700, family: .ui)
     public static let ttsConfigChoiceLabel = ReaderTypographyMetric(fontSize: 12.0, lineHeight: 17.0, weight: 500, family: .ui)
     public static let ttsConfigChoiceSelectedLabel = ReaderTypographyMetric(fontSize: 12.0, lineHeight: 17.0, weight: 700, family: .ui)
     public static let ttsConfigVoiceLabel = ReaderTypographyMetric(fontSize: 13.0, lineHeight: 17.0, weight: 500, family: .ui)
     public static let ttsConfigVoiceSelectedLabel = ReaderTypographyMetric(fontSize: 13.0, lineHeight: 17.0, weight: 700, family: .ui)
-    public static let ttsConfigVoiceMetadata = ReaderTypographyMetric(fontSize: 10.0, lineHeight: 14.0, weight: 400, family: .ui)
-    public static let ttsConfigFieldLabel = ReaderTypographyMetric(fontSize: 11.0, lineHeight: 16.5, weight: 500, family: .ui)
+    public static let ttsConfigVoiceMetadata = ReaderTypographyMetric(fontSize: 11.0, lineHeight: 15.0, weight: 400, family: .ui)
+    public static let ttsConfigFieldLabel = ReaderTypographyMetric(fontSize: 12.0, lineHeight: 18.0, weight: 500, family: .ui)
     public static let ttsConfigFieldInput = ReaderTypographyMetric(fontSize: 13.0, lineHeight: 19.5, weight: 400, family: .ui)
     public static let ttsConfigSaveLabel = ReaderTypographyMetric(fontSize: 13.0, lineHeight: 19.5, weight: 700, family: .ui)
 }
