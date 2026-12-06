@@ -1,8 +1,8 @@
 // GENERATED FILE — DO NOT EDIT.
 // Generator: scripts/generate-protocol-bindings.mjs
 // Inputs and SHA-256 fingerprints:
-//   protocol/reader-command.schema.json  a082155f5d35b3a41fea959caf831b042d6977628a6fc09e37d8136878501978
-//   protocol/reader-event.schema.json  26a4bc05746fad1493d29b758ac2d5ec8846c22bcf6de8bf4ccd6340a1cea0a1
+//   protocol/reader-command.schema.json  163803aec8e4950c75a7f1d214f3724d296ee782c9395e20391e0015a5cd774b
+//   protocol/reader-event.schema.json  2cc92bfb38e2f1505288fb52a26bd81bb7ad08fa73236a58af173670168c64aa
 //   protocol/reader-runtime-config.schema.json  7f80c3a548f71ab2b5d4415af83579f03c725cb0bec0fc72a1e7dc6e91368afa
 //   protocol/reader-m2-bindings.schema.json  c0b186444af2c1e8facaa385f27393d66e6a573be1d1399ba86831be93b339aa
 //   protocol/reader-m2-host.schema.json  f74615cd4fa59a1d5b284f36cc958fa05c55432e9d9d773a1540c2114de4ea98
@@ -2810,10 +2810,11 @@ public struct M2TextReadingProgressUpdateParams: Codable, Sendable {
     public let chapterTitle: String?
     public let locationRevision: String?
     public let transactionId: String?
+    public let operationId: String?
     public let expectedBodyVersion: String?
     public let expectedProcessingVersion: String?
 
-    public init(directoryTargetProof: M2DirectoryTargetProof? = nil, expectedProgressRevision: String? = nil, bookId: String, sourceId: String? = nil, deviceId: String? = nil, updatedAt: Int64? = nil, chapterIndex: Int64? = nil, chapterOffset: Int64? = nil, chapterProgress: Double? = nil, anchor: M2ReaderLocationAnchorData? = nil, layout: M2ReaderLocationLayoutData? = nil, chapterTitle: String? = nil, locationRevision: String? = nil, transactionId: String? = nil, expectedBodyVersion: String? = nil, expectedProcessingVersion: String? = nil) {
+    public init(directoryTargetProof: M2DirectoryTargetProof? = nil, expectedProgressRevision: String? = nil, bookId: String, sourceId: String? = nil, deviceId: String? = nil, updatedAt: Int64? = nil, chapterIndex: Int64? = nil, chapterOffset: Int64? = nil, chapterProgress: Double? = nil, anchor: M2ReaderLocationAnchorData? = nil, layout: M2ReaderLocationLayoutData? = nil, chapterTitle: String? = nil, locationRevision: String? = nil, transactionId: String? = nil, operationId: String? = nil, expectedBodyVersion: String? = nil, expectedProcessingVersion: String? = nil) {
         self.directoryTargetProof = directoryTargetProof
         self.expectedProgressRevision = expectedProgressRevision
         self.bookId = bookId
@@ -2828,6 +2829,7 @@ public struct M2TextReadingProgressUpdateParams: Codable, Sendable {
         self.chapterTitle = chapterTitle
         self.locationRevision = locationRevision
         self.transactionId = transactionId
+        self.operationId = operationId
         self.expectedBodyVersion = expectedBodyVersion
         self.expectedProcessingVersion = expectedProcessingVersion
     }
@@ -3078,10 +3080,12 @@ public struct M2ReadingProgressUpdateData: Codable, Sendable {
     public let locationRevision: String?
     public let transactionId: String?
     public let sourceSwitchFinalized: Bool?
+    public let operationId: String?
+    public let operationReplayed: Bool?
     public let bodyVersion: String?
     public let processingVersion: String?
 
-    public init(progressRevision: String? = nil, bookId: String, sourceId: String, deviceId: String? = nil, updatedAt: Int64, chapterIndex: Int64, chapterOffset: Int64, chapterProgress: Double, stored: Bool, locationRevision: String? = nil, transactionId: String? = nil, sourceSwitchFinalized: Bool? = nil, bodyVersion: String? = nil, processingVersion: String? = nil) {
+    public init(progressRevision: String? = nil, bookId: String, sourceId: String, deviceId: String? = nil, updatedAt: Int64, chapterIndex: Int64, chapterOffset: Int64, chapterProgress: Double, stored: Bool, locationRevision: String? = nil, transactionId: String? = nil, sourceSwitchFinalized: Bool? = nil, operationId: String? = nil, operationReplayed: Bool? = nil, bodyVersion: String? = nil, processingVersion: String? = nil) {
         self.progressRevision = progressRevision
         self.bookId = bookId
         self.sourceId = sourceId
@@ -3094,6 +3098,8 @@ public struct M2ReadingProgressUpdateData: Codable, Sendable {
         self.locationRevision = locationRevision
         self.transactionId = transactionId
         self.sourceSwitchFinalized = sourceSwitchFinalized
+        self.operationId = operationId
+        self.operationReplayed = operationReplayed
         self.bodyVersion = bodyVersion
         self.processingVersion = processingVersion
     }

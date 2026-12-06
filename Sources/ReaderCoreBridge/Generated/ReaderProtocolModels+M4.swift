@@ -1,8 +1,8 @@
 // GENERATED FILE — DO NOT EDIT.
 // Generator: scripts/generate-protocol-bindings.mjs
 // Inputs and SHA-256 fingerprints:
-//   protocol/reader-command.schema.json  a082155f5d35b3a41fea959caf831b042d6977628a6fc09e37d8136878501978
-//   protocol/reader-event.schema.json  26a4bc05746fad1493d29b758ac2d5ec8846c22bcf6de8bf4ccd6340a1cea0a1
+//   protocol/reader-command.schema.json  163803aec8e4950c75a7f1d214f3724d296ee782c9395e20391e0015a5cd774b
+//   protocol/reader-event.schema.json  2cc92bfb38e2f1505288fb52a26bd81bb7ad08fa73236a58af173670168c64aa
 //   protocol/reader-runtime-config.schema.json  7f80c3a548f71ab2b5d4415af83579f03c725cb0bec0fc72a1e7dc6e91368afa
 //   protocol/reader-m2-bindings.schema.json  c0b186444af2c1e8facaa385f27393d66e6a573be1d1399ba86831be93b339aa
 //   protocol/reader-m2-host.schema.json  f74615cd4fa59a1d5b284f36cc958fa05c55432e9d9d773a1540c2114de4ea98
@@ -479,10 +479,10 @@ public struct M4RuntimeStorageBackupCreateData: Codable, Sendable {
     public let backupId: String
     public let sha256: String
     public let format: M4RuntimeStorageBackupCreateDataFormat
-    public let schemaUserVersion: Int64
+    public let schemaUserVersion: M4RuntimeStorageBackupCreateDataSchemaUserVersion
     public let bytes: Int64
 
-    public init(backupId: String, sha256: String, format: M4RuntimeStorageBackupCreateDataFormat = .library47, schemaUserVersion: Int64, bytes: Int64) {
+    public init(backupId: String, sha256: String, format: M4RuntimeStorageBackupCreateDataFormat, schemaUserVersion: M4RuntimeStorageBackupCreateDataSchemaUserVersion, bytes: Int64) {
         self.backupId = backupId
         self.sha256 = sha256
         self.format = format
@@ -494,6 +494,12 @@ public struct M4RuntimeStorageBackupCreateData: Codable, Sendable {
 /// Wire values of M4RuntimeStorageBackupCreateDataFormat.
 public enum M4RuntimeStorageBackupCreateDataFormat: String, Codable, Sendable, CaseIterable {
     case library47 = "library47"
+    case library48 = "library48"
+}
+
+public enum M4RuntimeStorageBackupCreateDataSchemaUserVersion: Int64, Codable, Sendable, CaseIterable {
+    case v47 = 47
+    case v48 = 48
 }
 
 public struct M4RuntimeStorageBackupRestoreParams: Codable, Sendable {
@@ -510,12 +516,12 @@ public struct M4RuntimeStorageBackupRestoreData: Codable, Sendable {
     public let backupId: String
     public let sha256: String
     public let format: M4RuntimeStorageBackupRestoreDataFormat
-    public let schemaUserVersion: Int64
+    public let schemaUserVersion: M4RuntimeStorageBackupRestoreDataSchemaUserVersion
     public let restored: Bool
     public let revokedResourceGrants: Int64
     public let resourceEvidenceRequiringValidation: Int64
 
-    public init(backupId: String, sha256: String, format: M4RuntimeStorageBackupRestoreDataFormat = .library47, schemaUserVersion: Int64, restored: Bool, revokedResourceGrants: Int64, resourceEvidenceRequiringValidation: Int64) {
+    public init(backupId: String, sha256: String, format: M4RuntimeStorageBackupRestoreDataFormat, schemaUserVersion: M4RuntimeStorageBackupRestoreDataSchemaUserVersion, restored: Bool, revokedResourceGrants: Int64, resourceEvidenceRequiringValidation: Int64) {
         self.backupId = backupId
         self.sha256 = sha256
         self.format = format
@@ -529,4 +535,10 @@ public struct M4RuntimeStorageBackupRestoreData: Codable, Sendable {
 /// Wire values of M4RuntimeStorageBackupRestoreDataFormat.
 public enum M4RuntimeStorageBackupRestoreDataFormat: String, Codable, Sendable, CaseIterable {
     case library47 = "library47"
+    case library48 = "library48"
+}
+
+public enum M4RuntimeStorageBackupRestoreDataSchemaUserVersion: Int64, Codable, Sendable, CaseIterable {
+    case v47 = 47
+    case v48 = 48
 }
