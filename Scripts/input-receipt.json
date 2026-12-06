@@ -1,6 +1,6 @@
 {
   "pins": {
-    "core": "6476de66ba6b655e3eee3ff1d466e70897ebff73",
+    "core": "87d115588462d3c449da1e926538c861040f93e0",
     "ui": "ffd00159d3999cec3925a650d9169a479a350ea8",
     "harmony": "756a705881bb05725ff157491c3741c5d00417ec"
   },
@@ -9,7 +9,7 @@
   "uiManifestSHA256": "f5a9b8866070e7a9537e3c99e9a6efbde226db01d0752375559713bfd7b61b5a",
   "harmonyDependencyCoreDrift": {
     "declared": "7b9410da636e0589683396ffa0f9cb926132f7e5",
-    "pinned": "6476de66ba6b655e3eee3ff1d466e70897ebff73"
+    "pinned": "87d115588462d3c449da1e926538c861040f93e0"
   },
   "authoritySHA256": {
     "protocol/reader-command.schema.json": "163803aec8e4950c75a7f1d214f3724d296ee782c9395e20391e0015a5cd774b",
@@ -27,7 +27,7 @@
     "protocol/reader-m3-speech.schema.json": "2b4f58a59c1329782fa90bd271217d2187a292171577cc9cb89cac1dbc54fed4",
     "protocol/reader-m3-reading-entry.schema.json": "cb9f04605baf3975d109703c32da3e955aed6957d0f481757645be7a1691641e",
     "protocol/reader-m4-bindings.schema.json": "04efa843744517f9f71d53804deb0a7ed908f3ac1f70fa4f0190875ce5c2066d",
-    "include/reader_core.h": "39bccdedd75e5a81c66053e93f79c23e486e91ef126cc2cb83bea5146d614c99",
+    "include/reader_core.h": "0fce8e38118b45bda4e9e2ed6bd37a904dde9f7c3399f941836e0a25fef3b222",
     "theme/registry.json": "c54859bece331be98c734f9d3095c66b6d453d8a69a2c8c530db40a86331a333",
     "theme/design-metrics.json": "c3d3832f3d7ce01dc365aaa796d85f11cfcdd8965a2477df11f75cfe606c5720",
     "theme/icon-registry.json": "24f1765c290b57db930f293116c983eed1aeac6e18cf5a401f11145bc546585a",
