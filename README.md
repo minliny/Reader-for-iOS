@@ -1,3 +1,5 @@
+> **历史归档提示**：本仓库 `main` 为 HarmonyOS 早期阶段 iOS demo；2026-11-27 用户已裁决推倒重建（见 [`../DEVELOPMENT_BACKLOG.md`](../DEVELOPMENT_BACKLOG.md) 的 `XPLAT-REBUILD`）。当前新端按 [`../CROSS_PLATFORM_CLIENT_ARCHITECTURE.md`](../CROSS_PLATFORM_CLIENT_ARCHITECTURE.md) 在独立重建工作树实施，本 README 仅作历史工程参考。
+
 # Reader for iOS
 
 Reader 的 iOS SwiftUI 客户端，最低系统版本 iOS 17。App 包标识为 `io.reader.minliny`。
