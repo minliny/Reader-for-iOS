@@ -21,11 +21,31 @@ files = {
     str(path.relative_to(framework)): hashlib.sha256(path.read_bytes()).hexdigest()
     for path in sorted(framework.rglob("*")) if path.is_file()
 }
+expected_platforms = {
+    "ios-arm64": {"2", "IOS"},
+    "ios-arm64-simulator": {"7", "IOSSIMULATOR"},
+}
+
+
+def valid_slice(identifier, platforms, minimums):
+    return (bool(platforms) and set(platforms) <= expected_platforms[identifier]
+            and bool(minimums) and all(
+                tuple(map(int, version.split(".")))[:2] <= (17, 0) for version in minimums
+            ))
+
+
 if sys.argv[2:] == ["--check"]:
     saved = json.loads(receipt_path.read_bytes())
+    slices = saved.get("slices", {})
+    slices_match = set(slices) == set(expected_platforms) and all(
+        valid_slice(identifier, facts["platforms"], facts["minimumVersions"])
+        and files.get(f"{identifier}/libreader_core.a") == facts["archiveSHA256"]
+        for identifier, facts in slices.items()
+    )
     if (not simulator_archive.is_file() or saved["core"] != core or saved["identity"] != identity
             or saved["CoreInputFingerprint"] != input_fingerprint
-            or saved["sourceArchiveSHA256"] != source_sha or saved["files"] != files):
+            or saved["sourceArchiveSHA256"] != source_sha or saved["files"] != files
+            or not slices_match):
         raise SystemExit(f"XCFramework receipt mismatches the pinned build {core}")
     print(f"XCFramework input and file SHA-256 match the receipt for {core}")
     sys.exit(0)
@@ -36,12 +56,8 @@ info = plistlib.loads((framework / "Info.plist").read_bytes())
 available = {
     entry["LibraryIdentifier"]: entry for entry in info["AvailableLibraries"]
 }
-if set(available) != {"ios-arm64", "ios-arm64-simulator"}:
+if set(available) != set(expected_platforms):
     raise SystemExit(f"unexpected XCFramework slices: {sorted(available)}")
-expected_platforms = {
-    "ios-arm64": {"2"},
-    "ios-arm64-simulator": {"7", "IOSSIMULATOR"},
-}
 slices = {}
 for identifier, archive in (
     ("ios-arm64", framework / "ios-arm64" / "libreader_core.a"),
@@ -52,16 +68,14 @@ for identifier, archive in (
     load = subprocess.check_output(["xcrun", "otool", "-l", str(archive)], text=True)
     platforms = sorted(set(re.findall(r"^\s+platform (\S+)", load, re.MULTILINE)))
     minimums = sorted(set(re.findall(r"^\s+minos (\S+)", load, re.MULTILINE)))
-    if (not set(platforms) <= expected_platforms[identifier] or not minimums or any(
-        tuple(map(int, version.split(".")))[:2] > (17, 0) for version in minimums
-    )):
+    if not valid_slice(identifier, platforms, minimums):
         raise SystemExit(
             f"unexpected {identifier} platform/deployment versions {platforms} {minimums}"
         )
     slices[identifier] = {
         "platforms": platforms,
         "minimumVersions": minimums,
-        "archiveSHA256": hashlib.sha256(archive.read_bytes()).hexdigest(),
+        "archiveSHA256": files[f"{identifier}/libreader_core.a"],
     }
 receipt = {
     "core": core,

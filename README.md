@@ -25,6 +25,7 @@ Scripts/build-app.sh
 `build-core` 从固定 Core commit 创建独立快照和 arm64 模拟器静态 XCFramework，核对嵌入的 Git 身份、Mach-O 平台和最低系统。`build-app` 编译无签名模拟器产品包，并核对生产包的资源摘要。
 
 对获准的专用 iOS 模拟器，使用同一 XCTest 候选先写入，再独立进程读回。两个阶段均以 PID 证明冷启边界。数据、原书和测试夹具限定在该测试 App 容器。
+使用新建的 DerivedData 目录执行 `build`，其中的测试构建回执绑定源码输入、`.xctestrun` 与产物摘要。复用模式会核对回执和选定用例的执行结果。需要卸载测试 App 或杀进程的测试，须将 `READER_ISOLATED_SIMULATOR_UDID` 设置为已获准的专用模拟器 UDID。
 
 ```sh
 Scripts/test-simulator.sh build "$SIMULATOR_UDID" "$DERIVED_DATA" "$EVIDENCE_DIR"
