@@ -1,0 +1,377 @@
+{
+  "pins": {
+    "core": "87d115588462d3c449da1e926538c861040f93e0",
+    "ui": "ffd00159d3999cec3925a650d9169a479a350ea8",
+    "harmony": "756a705881bb05725ff157491c3741c5d00417ec"
+  },
+  "harmonyPairedCore": "7b9410da636e0589683396ffa0f9cb926132f7e5",
+  "harmonyDependencySHA256": "3e143732de56fdf2ee7dc7f6fa356fb6519f28b013503ac2c483337b61c9a1c7",
+  "uiManifestSHA256": "f5a9b8866070e7a9537e3c99e9a6efbde226db01d0752375559713bfd7b61b5a",
+  "harmonyDependencyCoreDrift": {
+    "declared": "7b9410da636e0589683396ffa0f9cb926132f7e5",
+    "pinned": "87d115588462d3c449da1e926538c861040f93e0"
+  },
+  "authoritySHA256": {
+    "protocol/reader-command.schema.json": "163803aec8e4950c75a7f1d214f3724d296ee782c9395e20391e0015a5cd774b",
+    "protocol/reader-event.schema.json": "2cc92bfb38e2f1505288fb52a26bd81bb7ad08fa73236a58af173670168c64aa",
+    "protocol/reader-runtime-config.schema.json": "7f80c3a548f71ab2b5d4415af83579f03c725cb0bec0fc72a1e7dc6e91368afa",
+    "protocol/reader-m2-bindings.schema.json": "c0b186444af2c1e8facaa385f27393d66e6a573be1d1399ba86831be93b339aa",
+    "protocol/reader-m2-host.schema.json": "f74615cd4fa59a1d5b284f36cc958fa05c55432e9d9d773a1540c2114de4ea98",
+    "protocol/reader-m2-sources.schema.json": "9c18d4b3f6f9d69fa1bfbc2652afca6d247b1f4660dce8a9afc766d041786e60",
+    "protocol/reader-m2-source-receipts.schema.json": "ec7eb3696e653992272bd7cbf8117fa525704a73ec384e2183dbec716aa786cc",
+    "protocol/reader-m2-search.schema.json": "64f69b9b22522f5af679db85e0510f7779cffcfddbd294b7c52408bde5accd81",
+    "protocol/reader-m2-download.schema.json": "ad1dcd655280eff33ad53c099fa5a8d4a670e76306f0472243465408cf108554",
+    "protocol/reader-m2-reading.schema.json": "fbb56ca5ca79008b89175303053b185366a23aa0f25cd58b4c8f9374418b554d",
+    "protocol/reader-m3-bindings.schema.json": "57bab07360efa8c8d4b8034ac250d50e3da30058256c7c83d6c926a270ee5bc0",
+    "protocol/reader-m3-manga.schema.json": "6b4f2724126b1beddd69192908ee690aca37f2b9775d2297c98fcabb49d115a7",
+    "protocol/reader-m3-speech.schema.json": "2b4f58a59c1329782fa90bd271217d2187a292171577cc9cb89cac1dbc54fed4",
+    "protocol/reader-m3-reading-entry.schema.json": "cb9f04605baf3975d109703c32da3e955aed6957d0f481757645be7a1691641e",
+    "protocol/reader-m4-bindings.schema.json": "04efa843744517f9f71d53804deb0a7ed908f3ac1f70fa4f0190875ce5c2066d",
+    "include/reader_core.h": "0fce8e38118b45bda4e9e2ed6bd37a904dde9f7c3399f941836e0a25fef3b222",
+    "theme/registry.json": "c54859bece331be98c734f9d3095c66b6d453d8a69a2c8c530db40a86331a333",
+    "theme/design-metrics.json": "c3d3832f3d7ce01dc365aaa796d85f11cfcdd8965a2477df11f75cfe606c5720",
+    "theme/icon-registry.json": "24f1765c290b57db930f293116c983eed1aeac6e18cf5a401f11145bc546585a",
+    "design/source-switch/source-switch.visual.json": "559b2691d9aa808c4423f2eedc3d21514f12703f799575106d7b92a18405c4a7",
+    "theme/icons/reader_control_header_chevron.svg": "176f7ea3416d297cf7437ff30b40877e7dc54aeb0fe492153930cb29e2aa1caa",
+    "theme/icons/settings_gen_navigation.svg": "ef696bb6844746dd733207c0e436be713ad1eda666681a137dc141ede0440f5d",
+    "theme/icons/source_v9_wave.svg": "8bbb986a14152df870b29e30aab9522dc22e6f8656c8bf0516b69f20748bcaa2",
+    "theme/icons/source_v9_cloud.svg": "027c8a09d12cb498291107595883aa7b9b781f1efd97cecd144fbcd7cea407bd",
+    "theme/icons/source_v9_upload.svg": "f94e36c05543543260798135dfd21e9aea03422852ee034763949a4cb4a40da6",
+    "theme/icons/source_v9_question.svg": "abd067b653830c57b76d4e05d0977eaa876bb6642ddbf4c8f943c56e07bed29f",
+    "theme/icons/source_login_lock.svg": "89bf510744936a1a6512692b30e59e2b9530b60c5381c914a5d8dc9b8fd14c4a",
+    "theme/icons/source_switch.svg": "045b598535fb93042437ef023c59b7a86541d6641eb00b4ca78c03ec5aeb1226",
+    "theme/icons/manga_image_unavailable.svg": "f80ae0083470362ea15ebb61875fc8492c12c98172f98139f06c355c33c2018c",
+    "theme/icons/manga_reading_vertical.svg": "28a15b4ad6e93e52dc48f0d5a200621e8b89b3b5c3b21f4f582368ad919bcd19",
+    "theme/icons/manga_reading_horizontal.svg": "00f61d684ce357f83b1d8f56849f16bf3b8212d5ce443aec039d69facdda8cd9",
+    "theme/icons/manga_paper.svg": "170e7429dfa24c02d489642ee6bbdc1f7f8a09b62342138ece34293582afa651",
+    "theme/icons/manga_ink.svg": "b1c64c879355fd212da0bdf2857d519b317bd4eb9f18d842b112f37a8e8ba82b",
+    "theme/icons/manga_locate.svg": "72d5743a52b86f7024ae11ca3c27c843d809bbf286f38d88c08a32343c6949c9",
+    "theme/icons/tts_headphones.svg": "0bb91b6e30d5205e324a305595300d4c9bebd10c2c6c1a0ff128c517edece7fc",
+    "theme/icons/tts_capsule_play.svg": "66066bafbf955727a942f159db94f67093cf8697906d94098ff3f9a7b4b9ae3a",
+    "theme/icons/tts_capsule_pause.svg": "ca109c8b77336c05e066837361833758a9836f060ca4e68928de3c80ea6b61a2",
+    "theme/icons/tts_previous.svg": "3cd3d273ee8ef688291991031cfa0bd9c4044f9a480c3e0305761f7acf37a05c",
+    "theme/icons/tts_next.svg": "e425a07bc37bb6b4dcf35ad4e6f873c553a1ce57eb29c367c1b7c58fec28cbdb",
+    "theme/icons/tts_play.svg": "7cfb9f6718efd5dbb3b3e4392288e3d63322150001f147cf5297e5aa25254391",
+    "theme/icons/tts_pause.svg": "e36e12e4e0e8cbf9a1fe9775d4559dd20f9a4ab27b0f5f770118d79f4ea46472",
+    "theme/icons/tts_stop.svg": "8f40a30ec8e2f54c12101137397fb40beadc1cae1bdf05f1a6d100fbddf5803d",
+    "theme/icons/tts_timer.svg": "8f1f5d0fb6fbca54f9fdd358e8b7b26716307f235a35b2878b1c5280c1594340",
+    "theme/icons/tts_rate.svg": "d1dad6ef80f693ae50547ae945cd591e763817244685edb8f93b3d6d20b0e2c5",
+    "theme/icons/tts_system_engine.svg": "2d118efa833f8109307d0aa2f27eb803ea14c4babffcffb0de6aab369a8546b0",
+    "theme/icons/tts_online_engine.svg": "38fba472d24377cd6566cd6f493b2c44a5c08df43a9e849b52e789389fb253e6",
+    "scripts/generate-m1-ui.mjs": "cc1ba18695501f7ccef56ba3ba1561d26b40853699e824d1bff07cd56bd18c99",
+    "scripts/generate-theme-tokens.mjs": "d1d45e180ea1392d9e2b9420d81abe5711ed91f69e8a8e79fbd81ec183a01ed5",
+    "scripts/sync-ui-assets.mjs": "b9a8e12b66165acb5b00efec23657be04a557746c5f314b68906d971992abe1b",
+    "reader_ebook_runtime/fixtures/generate-m1-window.py": "dad21aeb7fab6e4c83caaecbb3513a696084646319710b978a16fbe4eb631d78",
+    "crates/reader-storage/tests/fixtures/library47-schema.sql": "c7b3bca4ecbe4ef44ab653b0620f45152022ee61fec4a7a758c2bc46e848c097"
+  },
+  "files": {
+    "Resources/reader_design/Fonts/NotoSansSC-VF.otf": {
+      "source": "fonts/NotoSansSC-VF.otf",
+      "sha256": "d13ed01ec8aa45d6178999b648e96fb92150683e9f8e2a581f2acf208dcbe44b"
+    },
+    "Resources/reader_design/Fonts/NotoSerifSC-Regular.ttf": {
+      "source": "fonts/NotoSerifSC-Regular.ttf",
+      "sha256": "9502147ceba7b5bc7fd3415083f6a5d133f22d8f9efb4974d4b85f3a97ea2d3a"
+    },
+    "Resources/reader_design/Fonts/OFL.txt": {
+      "source": "fonts/OFL.txt",
+      "sha256": "5e0da210fb04058a8c0087985d2d456b931c2579811a49655721d3cf0c36b6d6"
+    },
+    "Resources/reader_design/Icons.xcassets/manga_image_unavailable.imageset/Contents.json": {
+      "source": "Scripts/sync-inputs.py + theme/icons/manga_image_unavailable.svg",
+      "sha256": "127b1e224e261d534bf2c0c5d159ab2744b0c28027f5b7431ba7b7271eb9b9a6"
+    },
+    "Resources/reader_design/Icons.xcassets/manga_image_unavailable.imageset/manga_image_unavailable.svg": {
+      "source": "theme/icons/manga_image_unavailable.svg",
+      "sha256": "f80ae0083470362ea15ebb61875fc8492c12c98172f98139f06c355c33c2018c"
+    },
+    "Resources/reader_design/Icons.xcassets/manga_ink.imageset/Contents.json": {
+      "source": "Scripts/sync-inputs.py + theme/icons/manga_ink.svg",
+      "sha256": "c09c10faae32e52b8affa5d7487e8f0afb396c5d12494744766418acd6d4e9d5"
+    },
+    "Resources/reader_design/Icons.xcassets/manga_ink.imageset/manga_ink.svg": {
+      "source": "theme/icons/manga_ink.svg",
+      "sha256": "b1c64c879355fd212da0bdf2857d519b317bd4eb9f18d842b112f37a8e8ba82b"
+    },
+    "Resources/reader_design/Icons.xcassets/manga_locate.imageset/Contents.json": {
+      "source": "Scripts/sync-inputs.py + theme/icons/manga_locate.svg",
+      "sha256": "09dc157234dce19dd7a4a5db904b7e5895f1ca208e069abf357f46643f5e74ab"
+    },
+    "Resources/reader_design/Icons.xcassets/manga_locate.imageset/manga_locate.svg": {
+      "source": "theme/icons/manga_locate.svg",
+      "sha256": "72d5743a52b86f7024ae11ca3c27c843d809bbf286f38d88c08a32343c6949c9"
+    },
+    "Resources/reader_design/Icons.xcassets/manga_paper.imageset/Contents.json": {
+      "source": "Scripts/sync-inputs.py + theme/icons/manga_paper.svg",
+      "sha256": "98daf76094bbf758cc2d0b3627b2931e816fe1930a062f604f19f7f6cd5802ef"
+    },
+    "Resources/reader_design/Icons.xcassets/manga_paper.imageset/manga_paper.svg": {
+      "source": "theme/icons/manga_paper.svg",
+      "sha256": "170e7429dfa24c02d489642ee6bbdc1f7f8a09b62342138ece34293582afa651"
+    },
+    "Resources/reader_design/Icons.xcassets/manga_reading_horizontal.imageset/Contents.json": {
+      "source": "Scripts/sync-inputs.py + theme/icons/manga_reading_horizontal.svg",
+      "sha256": "63ed7c5cb5439f0f66e1b791d84c19d3e59e4ef7cb80aa8a43fedda4e62da6e9"
+    },
+    "Resources/reader_design/Icons.xcassets/manga_reading_horizontal.imageset/manga_reading_horizontal.svg": {
+      "source": "theme/icons/manga_reading_horizontal.svg",
+      "sha256": "00f61d684ce357f83b1d8f56849f16bf3b8212d5ce443aec039d69facdda8cd9"
+    },
+    "Resources/reader_design/Icons.xcassets/manga_reading_vertical.imageset/Contents.json": {
+      "source": "Scripts/sync-inputs.py + theme/icons/manga_reading_vertical.svg",
+      "sha256": "55bd3b17635b2d5379db96dc79a89cac79c0144e6d547323cca140d558a4e7aa"
+    },
+    "Resources/reader_design/Icons.xcassets/manga_reading_vertical.imageset/manga_reading_vertical.svg": {
+      "source": "theme/icons/manga_reading_vertical.svg",
+      "sha256": "28a15b4ad6e93e52dc48f0d5a200621e8b89b3b5c3b21f4f582368ad919bcd19"
+    },
+    "Resources/reader_design/Icons.xcassets/reader_control_header_chevron.imageset/Contents.json": {
+      "source": "Scripts/sync-inputs.py + theme/icons/reader_control_header_chevron.svg",
+      "sha256": "e819162373662d9a4809095b670ad0920bdec57726c028c5cb9b19eb0a932aec"
+    },
+    "Resources/reader_design/Icons.xcassets/reader_control_header_chevron.imageset/reader_control_header_chevron.svg": {
+      "source": "theme/icons/reader_control_header_chevron.svg",
+      "sha256": "176f7ea3416d297cf7437ff30b40877e7dc54aeb0fe492153930cb29e2aa1caa"
+    },
+    "Resources/reader_design/Icons.xcassets/settings_gen_navigation.imageset/Contents.json": {
+      "source": "Scripts/sync-inputs.py + theme/icons/settings_gen_navigation.svg",
+      "sha256": "a7a3be2d9d23bbde5b4190115372acba1b0310f2ce7639c159d6be3098f1cb92"
+    },
+    "Resources/reader_design/Icons.xcassets/settings_gen_navigation.imageset/settings_gen_navigation.svg": {
+      "source": "theme/icons/settings_gen_navigation.svg",
+      "sha256": "ef696bb6844746dd733207c0e436be713ad1eda666681a137dc141ede0440f5d"
+    },
+    "Resources/reader_design/Icons.xcassets/source_login_lock.imageset/Contents.json": {
+      "source": "Scripts/sync-inputs.py + theme/icons/source_login_lock.svg",
+      "sha256": "5dd8fd15c1ff9e64362336c5d415abb6aa2e6fc9af7324fe15b03437d692aa1c"
+    },
+    "Resources/reader_design/Icons.xcassets/source_login_lock.imageset/source_login_lock.svg": {
+      "source": "theme/icons/source_login_lock.svg",
+      "sha256": "89bf510744936a1a6512692b30e59e2b9530b60c5381c914a5d8dc9b8fd14c4a"
+    },
+    "Resources/reader_design/Icons.xcassets/source_switch.imageset/Contents.json": {
+      "source": "Scripts/sync-inputs.py + theme/icons/source_switch.svg",
+      "sha256": "926997bea37afd2a0081d8ef436149bddc5f0565664d9d18da2b1f94bce986cb"
+    },
+    "Resources/reader_design/Icons.xcassets/source_switch.imageset/source_switch.svg": {
+      "source": "theme/icons/source_switch.svg",
+      "sha256": "045b598535fb93042437ef023c59b7a86541d6641eb00b4ca78c03ec5aeb1226"
+    },
+    "Resources/reader_design/Icons.xcassets/source_v9_cloud.imageset/Contents.json": {
+      "source": "Scripts/sync-inputs.py + theme/icons/source_v9_cloud.svg",
+      "sha256": "c5c6795c761fcf149cab5242f5c38a3a1527da89d7b529106ea782bd6160c9fb"
+    },
+    "Resources/reader_design/Icons.xcassets/source_v9_cloud.imageset/source_v9_cloud.svg": {
+      "source": "theme/icons/source_v9_cloud.svg",
+      "sha256": "027c8a09d12cb498291107595883aa7b9b781f1efd97cecd144fbcd7cea407bd"
+    },
+    "Resources/reader_design/Icons.xcassets/source_v9_question.imageset/Contents.json": {
+      "source": "Scripts/sync-inputs.py + theme/icons/source_v9_question.svg",
+      "sha256": "6c3d7c2ff51ae57e9d1be9bea60f0604144a983b2256eb947cb7d63e0ef699e4"
+    },
+    "Resources/reader_design/Icons.xcassets/source_v9_question.imageset/source_v9_question.svg": {
+      "source": "theme/icons/source_v9_question.svg",
+      "sha256": "abd067b653830c57b76d4e05d0977eaa876bb6642ddbf4c8f943c56e07bed29f"
+    },
+    "Resources/reader_design/Icons.xcassets/source_v9_upload.imageset/Contents.json": {
+      "source": "Scripts/sync-inputs.py + theme/icons/source_v9_upload.svg",
+      "sha256": "9b80b0c889a500d0385ed3ea53f3f69d742a4524af5a9b70a59bd2a5e3b54b50"
+    },
+    "Resources/reader_design/Icons.xcassets/source_v9_upload.imageset/source_v9_upload.svg": {
+      "source": "theme/icons/source_v9_upload.svg",
+      "sha256": "f94e36c05543543260798135dfd21e9aea03422852ee034763949a4cb4a40da6"
+    },
+    "Resources/reader_design/Icons.xcassets/source_v9_wave.imageset/Contents.json": {
+      "source": "Scripts/sync-inputs.py + theme/icons/source_v9_wave.svg",
+      "sha256": "081d10f499f1261ba905faf3d1f6875d75ce3c131ab28c20d78a7dc506082348"
+    },
+    "Resources/reader_design/Icons.xcassets/source_v9_wave.imageset/source_v9_wave.svg": {
+      "source": "theme/icons/source_v9_wave.svg",
+      "sha256": "8bbb986a14152df870b29e30aab9522dc22e6f8656c8bf0516b69f20748bcaa2"
+    },
+    "Resources/reader_design/Icons.xcassets/tts_capsule_pause.imageset/Contents.json": {
+      "source": "Scripts/sync-inputs.py + theme/icons/tts_capsule_pause.svg",
+      "sha256": "83e166624c18059cebfb87e6af4e7fa1a87f72e57ae57f67073627f003615816"
+    },
+    "Resources/reader_design/Icons.xcassets/tts_capsule_pause.imageset/tts_capsule_pause.svg": {
+      "source": "theme/icons/tts_capsule_pause.svg",
+      "sha256": "ca109c8b77336c05e066837361833758a9836f060ca4e68928de3c80ea6b61a2"
+    },
+    "Resources/reader_design/Icons.xcassets/tts_capsule_play.imageset/Contents.json": {
+      "source": "Scripts/sync-inputs.py + theme/icons/tts_capsule_play.svg",
+      "sha256": "142aa8b3c32e0ce75ed591e8e26e1c11aade4534144c8c84df287273873b2138"
+    },
+    "Resources/reader_design/Icons.xcassets/tts_capsule_play.imageset/tts_capsule_play.svg": {
+      "source": "theme/icons/tts_capsule_play.svg",
+      "sha256": "66066bafbf955727a942f159db94f67093cf8697906d94098ff3f9a7b4b9ae3a"
+    },
+    "Resources/reader_design/Icons.xcassets/tts_headphones.imageset/Contents.json": {
+      "source": "Scripts/sync-inputs.py + theme/icons/tts_headphones.svg",
+      "sha256": "5fe3c59357c4eaca978cb794dd9619affcd1d87cc6efc6c38d8d5fcef711c26c"
+    },
+    "Resources/reader_design/Icons.xcassets/tts_headphones.imageset/tts_headphones.svg": {
+      "source": "theme/icons/tts_headphones.svg",
+      "sha256": "0bb91b6e30d5205e324a305595300d4c9bebd10c2c6c1a0ff128c517edece7fc"
+    },
+    "Resources/reader_design/Icons.xcassets/tts_next.imageset/Contents.json": {
+      "source": "Scripts/sync-inputs.py + theme/icons/tts_next.svg",
+      "sha256": "cc2b90d902b54fe12fca04494f67d0dd7511422fb4588415ee703a0bccaec0b9"
+    },
+    "Resources/reader_design/Icons.xcassets/tts_next.imageset/tts_next.svg": {
+      "source": "theme/icons/tts_next.svg",
+      "sha256": "e425a07bc37bb6b4dcf35ad4e6f873c553a1ce57eb29c367c1b7c58fec28cbdb"
+    },
+    "Resources/reader_design/Icons.xcassets/tts_online_engine.imageset/Contents.json": {
+      "source": "Scripts/sync-inputs.py + theme/icons/tts_online_engine.svg",
+      "sha256": "57216a768c8cf8f579a0abbb357418badfe350ea58313240bd3f81fbafa590f3"
+    },
+    "Resources/reader_design/Icons.xcassets/tts_online_engine.imageset/tts_online_engine.svg": {
+      "source": "theme/icons/tts_online_engine.svg",
+      "sha256": "38fba472d24377cd6566cd6f493b2c44a5c08df43a9e849b52e789389fb253e6"
+    },
+    "Resources/reader_design/Icons.xcassets/tts_pause.imageset/Contents.json": {
+      "source": "Scripts/sync-inputs.py + theme/icons/tts_pause.svg",
+      "sha256": "1276ee0a8677d3a013a19e2ba691319b0fbc2bb0e69225cb66e6c9f764c64118"
+    },
+    "Resources/reader_design/Icons.xcassets/tts_pause.imageset/tts_pause.svg": {
+      "source": "theme/icons/tts_pause.svg",
+      "sha256": "e36e12e4e0e8cbf9a1fe9775d4559dd20f9a4ab27b0f5f770118d79f4ea46472"
+    },
+    "Resources/reader_design/Icons.xcassets/tts_play.imageset/Contents.json": {
+      "source": "Scripts/sync-inputs.py + theme/icons/tts_play.svg",
+      "sha256": "fb0d769b3b120e1fcbea6ef622651f467ceba83b3a04bdef1d5731b69a1c6179"
+    },
+    "Resources/reader_design/Icons.xcassets/tts_play.imageset/tts_play.svg": {
+      "source": "theme/icons/tts_play.svg",
+      "sha256": "7cfb9f6718efd5dbb3b3e4392288e3d63322150001f147cf5297e5aa25254391"
+    },
+    "Resources/reader_design/Icons.xcassets/tts_previous.imageset/Contents.json": {
+      "source": "Scripts/sync-inputs.py + theme/icons/tts_previous.svg",
+      "sha256": "ae96f38688002081c1fade9586f469948fe10bbf3058ff8d9749a16cf22b2de3"
+    },
+    "Resources/reader_design/Icons.xcassets/tts_previous.imageset/tts_previous.svg": {
+      "source": "theme/icons/tts_previous.svg",
+      "sha256": "3cd3d273ee8ef688291991031cfa0bd9c4044f9a480c3e0305761f7acf37a05c"
+    },
+    "Resources/reader_design/Icons.xcassets/tts_rate.imageset/Contents.json": {
+      "source": "Scripts/sync-inputs.py + theme/icons/tts_rate.svg",
+      "sha256": "087292c1f1f142a2faa8bd3046e8476ed754c505b0b7971d0d96d3c35f83c31e"
+    },
+    "Resources/reader_design/Icons.xcassets/tts_rate.imageset/tts_rate.svg": {
+      "source": "theme/icons/tts_rate.svg",
+      "sha256": "d1dad6ef80f693ae50547ae945cd591e763817244685edb8f93b3d6d20b0e2c5"
+    },
+    "Resources/reader_design/Icons.xcassets/tts_stop.imageset/Contents.json": {
+      "source": "Scripts/sync-inputs.py + theme/icons/tts_stop.svg",
+      "sha256": "d118f8076e1c62042f6869dfae061f1acb447a10c8276f06046d172b03f2e96c"
+    },
+    "Resources/reader_design/Icons.xcassets/tts_stop.imageset/tts_stop.svg": {
+      "source": "theme/icons/tts_stop.svg",
+      "sha256": "8f40a30ec8e2f54c12101137397fb40beadc1cae1bdf05f1a6d100fbddf5803d"
+    },
+    "Resources/reader_design/Icons.xcassets/tts_system_engine.imageset/Contents.json": {
+      "source": "Scripts/sync-inputs.py + theme/icons/tts_system_engine.svg",
+      "sha256": "34139b0885092d0d41a9c2df10b265314ff24b3b2e3114257e478fe3f30e20e6"
+    },
+    "Resources/reader_design/Icons.xcassets/tts_system_engine.imageset/tts_system_engine.svg": {
+      "source": "theme/icons/tts_system_engine.svg",
+      "sha256": "2d118efa833f8109307d0aa2f27eb803ea14c4babffcffb0de6aab369a8546b0"
+    },
+    "Resources/reader_design/Icons.xcassets/tts_timer.imageset/Contents.json": {
+      "source": "Scripts/sync-inputs.py + theme/icons/tts_timer.svg",
+      "sha256": "ae9d753e96a35fbd72c8c1b3534e3906b49ea3f9c4afc38d7c2fab58e0e5f4a1"
+    },
+    "Resources/reader_design/Icons.xcassets/tts_timer.imageset/tts_timer.svg": {
+      "source": "theme/icons/tts_timer.svg",
+      "sha256": "8f1f5d0fb6fbca54f9fdd358e8b7b26716307f235a35b2878b1c5280c1594340"
+    },
+    "Resources/reader_ebook_runtime/reader-ebook-dom.js": {
+      "source": "reader_ebook_runtime/reader-ebook-dom.js",
+      "sha256": "013f16e5f39bda18d3aa3175bd1c16442a6130a7f80107db1211061744927f66"
+    },
+    "Resources/reader_ebook_runtime/reader-ebook-runtime.js": {
+      "source": "reader_ebook_runtime/reader-ebook-runtime.js",
+      "sha256": "c3df68596aad8872a2a6525e5c33748e77e42d0c4d5c1aa0bb7edb1551cbfc4b"
+    },
+    "Resources/reader_ebook_runtime/shell.html": {
+      "source": "reader_ebook_runtime/shell.html",
+      "sha256": "e687a3c70480d8e2685c4625ad73d376dc9a3a9eed55d1aec8231eff22f64b14"
+    },
+    "Sources/ReaderCoreBridge/Generated/ReaderCoreClient.swift": {
+      "source": "bindings/ios/Sources/ReaderCoreClient/ReaderCoreClient.swift",
+      "sha256": "6dc629b0cbf01f57ac6a370078d13c0c6d68425c8c4ffdab079faa842640b1c3"
+    },
+    "Sources/ReaderCoreBridge/Generated/ReaderProtocolModels+CommandParams.swift": {
+      "source": "bindings/ios/Sources/ReaderCoreClient/Generated/ReaderProtocolModels+CommandParams.swift",
+      "sha256": "215826a5ef95d34c1fe1c554969e808fd61820b50a64901fa491b0b5dab1ebd1"
+    },
+    "Sources/ReaderCoreBridge/Generated/ReaderProtocolModels+M1.swift": {
+      "source": "bindings/ios/Sources/ReaderCoreClient/Generated/ReaderProtocolModels+M1.swift",
+      "sha256": "f065b554bf9a0eb23dbe312dea0e9168bd2c082be1aaf678f6bfc6cb95c73c4c"
+    },
+    "Sources/ReaderCoreBridge/Generated/ReaderProtocolModels+M2.swift": {
+      "source": "bindings/ios/Sources/ReaderCoreClient/Generated/ReaderProtocolModels+M2.swift",
+      "sha256": "8731006026e8540e2aa482c7a9f2a8854c2f6c239930a244dc4fa5eb4c4e54a6"
+    },
+    "Sources/ReaderCoreBridge/Generated/ReaderProtocolModels+M2Models.swift": {
+      "source": "bindings/ios/Sources/ReaderCoreClient/Generated/ReaderProtocolModels+M2Models.swift",
+      "sha256": "1d74ed0c0018cf16eed5ec76c05a612f6f08f45e3e7ace09e82e979c67a7c804"
+    },
+    "Sources/ReaderCoreBridge/Generated/ReaderProtocolModels+M3.swift": {
+      "source": "bindings/ios/Sources/ReaderCoreClient/Generated/ReaderProtocolModels+M3.swift",
+      "sha256": "b80a26207ab28236a3100b24fe14394b8962a769b9cc57502d928229059a652c"
+    },
+    "Sources/ReaderCoreBridge/Generated/ReaderProtocolModels+M4.swift": {
+      "source": "bindings/ios/Sources/ReaderCoreClient/Generated/ReaderProtocolModels+M4.swift",
+      "sha256": "4f2d27620078cfe5b361b5ae5cfbd0e5c17bf016d58f986277e2702906e5e294"
+    },
+    "Sources/ReaderCoreBridge/Generated/ReaderProtocolModels.swift": {
+      "source": "bindings/ios/Sources/ReaderCoreClient/Generated/ReaderProtocolModels.swift",
+      "sha256": "71e3af7167b870584f463f44720467a5e875a66c13d99d958ca218afa1065d49"
+    },
+    "Sources/ReaderDesign/Generated/ReaderDesignMetrics.swift": {
+      "source": "theme/generated/ios/ReaderDesignMetrics.swift",
+      "sha256": "6cca49ea5a4c0185081bca1541a990fdd9e19ccc0e51cc8a326a8c9662b347d5"
+    },
+    "Sources/ReaderDesign/Generated/ReaderIconRegistry.swift": {
+      "source": "theme/generated/ios/ReaderIconRegistry.swift",
+      "sha256": "17a5dbf89ac140a2772cf82d1b5919a54ff5630a32be322ee28a81bc6cbb85e3"
+    },
+    "Sources/ReaderDesign/Generated/ReaderThemeTokens.swift": {
+      "source": "theme/generated/ios/ReaderThemeTokens.swift",
+      "sha256": "3afccf0b352f960089a21ff7e4ca49ae1f818e3b188fd6ef5e6046513aa48a3e"
+    },
+    "Tests/Fixtures/library47-schema-1.sqlpart": {
+      "source": "crates/reader-storage/tests/fixtures/library47-schema.sql",
+      "sha256": "23a090ab980065d8dd0337010b8d6030a181f4b135b0cb86e7bf2be3645a9eff"
+    },
+    "Tests/Fixtures/library47-schema-2.sqlpart": {
+      "source": "crates/reader-storage/tests/fixtures/library47-schema.sql",
+      "sha256": "6f726a759cdc459af0f27efc2f9bfdc419667f12e60d9286570a3f8da4be818e"
+    },
+    "Tests/Fixtures/local-reading.txt": {
+      "source": "protocol/fixtures/m1/local-reading.txt",
+      "sha256": "e8909dde7e25a2c81b51629284a21ab82651e97c9c9f3416bc068fd9b347b63e"
+    },
+    "Tests/Fixtures/m1-window.epub": {
+      "source": "reader_ebook_runtime/fixtures/m1-window.epub",
+      "sha256": "35efc3246026578c8f56ea227964bb05a5d7cd8d49ee0f7794221f9ab3a4481e"
+    },
+    "Tests/Fixtures/manga-and-speech.json": {
+      "source": "protocol/fixtures/m3/manga-and-speech.json",
+      "sha256": "8f2a6841ec0e419489f691ff4447404f3682008bdd771da23349830900299e94"
+    },
+    "Tests/Fixtures/reading-lifecycle.json": {
+      "source": "protocol/fixtures/m1/reading-lifecycle.json",
+      "sha256": "985924832803518b5162d27e90e0d063d54bd4e33e6d44d28d64d97484b26499"
+    },
+    "Tests/Fixtures/sample-ncx.mobi": {
+      "source": "third_party/libmobi-0.12/tests/samples/sample-ncx.mobi",
+      "sha256": "bb33217f3369d8ca6c5a373ca8e21a151be5494f5de6623aa9e7f42fb5fed743"
+    },
+    "Tests/Fixtures/scalar-selection.json": {
+      "source": "protocol/fixtures/m1/scalar-selection.json",
+      "sha256": "614414f2370795e98fc63df8e0a463f1ff8c9f4be733fde565bac573b3daa579"
+    }
+  }
+}
