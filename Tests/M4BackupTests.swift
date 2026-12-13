@@ -296,8 +296,8 @@ final class M4BackupTests: XCTestCase {
             ReaderM4.runtimeStorageBackupCreate,
             M4RuntimeStorageBackupCreateParams()
         ).value
-        XCTAssertEqual(backup.format, .library47)
-        XCTAssertEqual(backup.schemaUserVersion, 47)
+        XCTAssertEqual(backup.format, .library50)
+        XCTAssertEqual(backup.schemaUserVersion, .v50)
         XCTAssertTrue(M4BackupService.isSHA256(backup.sha256))
 
         let second = try fixture("m1-window", "epub")

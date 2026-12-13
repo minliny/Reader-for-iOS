@@ -163,6 +163,13 @@ public struct ReaderCoreEvent {
         type == "host.request"
     }
 
+    public var updateKind: String? {
+        guard type == "update", let kind = object["kind"] as? String, !kind.isEmpty else {
+            return nil
+        }
+        return kind
+    }
+
     public var operationId: UInt64? {
         Self.uint64Value(object["operationId"])
     }
@@ -745,6 +752,7 @@ public final class ReaderCoreRuntime {
     public static let maximumLibraryExportBytes = 28 * 1024 * 1024
     public static let maximumLibraryExportPasswordBytes = 1024
     public static let maximumLibraryBackupIdentityBytes = 64 * 1024
+    public static let maximumLibraryLiveDatabaseProofBytes = 64 * 1024
     public static let maximumEpubEntryBytes = 32 * 1024 * 1024
     /// `rc_runtime_delivery_capabilities` bit 0: explicit JSON ACK receipts.
     public static let deliveryJSONAcknowledgement: UInt32 = 1
@@ -1087,17 +1095,43 @@ public final class ReaderCoreRuntime {
 
     /// Read-only public library identity and writer-generation fingerprint.
     public static func libraryBackupIdentity(dataDirectory: String) throws -> String {
+        try readDirectoryJSON(
+            "rc_library_backup_identity_v1",
+            dataDirectory: dataDirectory,
+            maximum: maximumLibraryBackupIdentityBytes
+        ) { directory, count, buffer in
+            rc_library_backup_identity_v1(directory, count, &buffer)
+        }
+    }
+
+    /// Read-only live database identity and logical write-generation proof.
+    public static func libraryLiveDatabaseProof(dataDirectory: String) throws -> String {
+        try readDirectoryJSON(
+            "rc_library_live_database_proof_v1",
+            dataDirectory: dataDirectory,
+            maximum: maximumLibraryLiveDatabaseProofBytes
+        ) { directory, count, buffer in
+            rc_library_live_database_proof_v1(directory, count, &buffer)
+        }
+    }
+
+    private static func readDirectoryJSON(
+        _ operation: String,
+        dataDirectory: String,
+        maximum: Int,
+        _ body: (UnsafePointer<UInt8>?, Int, inout rc_owned_bytes_t) -> Int32
+    ) throws -> String {
         guard dataDirectory.hasPrefix("/"), !dataDirectory.contains("\0"),
               dataDirectory.utf8.count <= maximumStorageProbeDirectoryBytes else {
             throw argumentError(
-                "rc_library_backup_identity_v1",
+                operation,
                 "dataDirectory must be absolute, NUL-free and at most 4096 bytes"
             )
         }
         let directoryBytes = Array(dataDirectory.utf8)
-        let data = try ownedBytes("rc_library_backup_identity_v1", maximum: maximumLibraryBackupIdentityBytes) { buffer in
+        let data = try ownedBytes(operation, maximum: maximum) { buffer in
             directoryBytes.withUnsafeBufferPointer { directory in
-                rc_library_backup_identity_v1(directory.baseAddress, directory.count, &buffer)
+                body(directory.baseAddress, directory.count, &buffer)
             }
         }
         return String(decoding: data, as: UTF8.self)
@@ -1238,8 +1272,20 @@ public final class ReaderCoreClient {
         params: [String: Any] = [:],
         timeout: TimeInterval = 5
     ) throws -> ReaderCoreEvent {
+        try request(method: method, requestId: requestId, params: params, timeout: timeout, onUpdate: nil)
+    }
+
+    /// Receive command updates on the calling thread while waiting for its terminal event.
+    @discardableResult
+    public func request(
+        method: String,
+        requestId: UInt64,
+        params: [String: Any] = [:],
+        timeout: TimeInterval = 5,
+        onUpdate: ((ReaderCoreEvent) -> Void)?
+    ) throws -> ReaderCoreEvent {
         try sendCommand(method: method, requestId: requestId, params: params)
-        return try waitForResolved(requestId: requestId, timeout: timeout)
+        return try waitForResolved(requestId: requestId, timeout: timeout, onUpdate: onUpdate)
     }
 
     @discardableResult
@@ -1351,7 +1397,11 @@ public final class ReaderCoreClient {
         }
     }
 
-    private func waitForResolved(requestId: UInt64, timeout: TimeInterval) throws -> ReaderCoreEvent {
+    private func waitForResolved(
+        requestId: UInt64,
+        timeout: TimeInterval,
+        onUpdate: ((ReaderCoreEvent) -> Void)?
+    ) throws -> ReaderCoreEvent {
         let deadline = Date().addingTimeInterval(timeout)
 
         while true {
@@ -1359,6 +1409,12 @@ public final class ReaderCoreClient {
             let event = try eventBuffer.wait(requestId: requestId, timeout: remaining)
 
             switch event.type {
+            case "update":
+                guard event.updateKind != nil, event.data != nil,
+                      event.object["protocolVersion"] as? UInt32 == Self.protocolVersion else {
+                    throw ReaderCoreClientError.invalidEventJSON
+                }
+                onUpdate?(event)
             case "result":
                 return event
             case "error":

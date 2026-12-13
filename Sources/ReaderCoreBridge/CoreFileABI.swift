@@ -72,18 +72,42 @@ public enum CoreFileABI {
 
     /// Read-only public library identity and writer-generation fingerprint.
     public static func libraryBackupIdentity(_ directory: URL) throws -> String {
+        try readDirectoryJSON(directory, operation: "rc_library_backup_identity_v1") { pointer, count, output in
+            rc_library_backup_identity_v1(pointer, count, &output)
+        }
+    }
+
+    /// Read-only live database identity and logical write-generation proof.
+    public static func libraryLiveDatabaseProof(_ directory: URL) throws -> String {
+        try readDirectoryJSON(directory, operation: "rc_library_live_database_proof_v1") { pointer, count, output in
+            rc_library_live_database_proof_v1(pointer, count, &output)
+        }
+    }
+
+    private static func readDirectoryJSON(
+        _ directory: URL,
+        operation: String,
+        call: (UnsafePointer<UInt8>?, Int, inout rc_owned_bytes_t) -> Int32
+    ) throws -> String {
         guard directory.path.hasPrefix("/"), !directory.path.contains("\0"),
               directory.path.utf8.count <= maximumStorageProbeDirectoryBytes else {
-            throw CoreBridgeFailure.native(operation: "rc_library_backup_identity_v1", status: 2,
+            throw CoreBridgeFailure.native(operation: operation, status: 2,
                                            diagnostic: "directory is invalid")
         }
         let directoryBytes = Array(directory.path.utf8)
         var output = rc_owned_bytes_t()
         let status = directoryBytes.withUnsafeBufferPointer { pointer in
-            rc_library_backup_identity_v1(pointer.baseAddress, pointer.count, &output)
+            call(pointer.baseAddress, pointer.count, &output)
         }
-        try CoreTransport.check(status, "rc_library_backup_identity_v1")
+        try CoreTransport.check(status, operation)
         defer { rc_owned_bytes_free(&output) }
+        guard output.length <= maximumLibraryBackupIdentityBytes else {
+            throw CoreBridgeFailure.native(
+                operation: operation,
+                status: 2,
+                diagnostic: "\(operation) exceeded its 64 KiB contract"
+            )
+        }
         guard let bytes = output.data else { throw CoreBridgeFailure.invalidEvent }
         return String(decoding: UnsafeBufferPointer(start: bytes, count: output.length), as: UTF8.self)
     }

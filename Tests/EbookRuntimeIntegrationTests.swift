@@ -152,12 +152,12 @@ final class EbookRuntimeIntegrationTests: XCTestCase {
         XCTAssertNotEqual(currentPID, receipt.writerPID)
         let root = try testSupportDirectory.appendingPathComponent(receipt.rootName)
         let library = try await LibraryHost.open(directory: root.appendingPathComponent("library"))
-        assertLibrary47(library, fresh: false)
+        assertLibrary50(library, fresh: false)
         let core = library.runtime
         let progress = try await core.request(ReaderM1.readingProgressGet, .init(bookId: receipt.book, sourceId: "local")).value
         XCTAssertEqual(progress.progress?.chapterIndex, receipt.chapter)
         XCTAssertEqual(progress.progress?.chapterOffset, Int64(receipt.scalar))
-        let host = FileAndAssetHost(root: root.appendingPathComponent("assets"), sandboxRoots: [])
+        let host = FileAndAssetHost(root: root.appendingPathComponent("Assets", isDirectory: true), sandboxRoots: [])
         let retained = try await host.retained(sha256: receipt.source)
         let document = try await ebook(runtime: core, book: receipt.book, index: receipt.chapter, source: retained)
         let surface = try EbookReadingSurface()

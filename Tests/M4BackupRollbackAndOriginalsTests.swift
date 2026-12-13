@@ -276,6 +276,155 @@ final class M4BackupRollbackAndOriginalsTests: XCTestCase {
         await target.runtime.close()
     }
 
+    // Old-format writeGeneration proof vs new Core proof triggers rollbackLiveDatabaseChanged.
+    func test04OldWriteGenerationProofTriggersRollbackLiveDatabaseChanged() async throws {
+        let root = try isolatedRoot()
+        let library = try await LibraryHost.open(
+            directory: root.appendingPathComponent("Library", isDirectory: true)
+        )
+        let source = try fixture("local-reading", "txt")
+        let imported = try await importFixture(source, runtime: library.runtime, root: root)
+        let service = M4BackupService(
+            dataDirectory: library.dataDirectory, runtime: library.runtime
+        )
+        let password = "M4 live proof mismatch"
+        let exported = try await service.export(password: password)
+        let backup = try await library.runtime.request(
+            ReaderM4.runtimeStorageBackupCreate, M4RuntimeStorageBackupCreateParams()
+        ).value
+        let currentProof = try await service.observeLiveDatabase()
+        let legacyProof = M4LiveDatabaseProof(
+            databaseIdentity: currentProof.databaseIdentity,
+            libraryId: currentProof.libraryId,
+            writerInstanceId: currentProof.writerInstanceId,
+            writeGeneration: "0:" + String(repeating: "a", count: 64)
+        )
+        XCTAssertNotEqual(legacyProof, currentProof)
+
+        let journal = M4RestoreJournal(
+            schemaVersion: M4RestoreJournal.currentSchemaVersion,
+            operationId: "legacy-proof-\(UUID().uuidString.lowercased())",
+            packageSha256: exported.packageSha256,
+            bundleSha256: exported.packageSha256,
+            rollbackBackupId: backup.backupId,
+            rollbackSha256: backup.sha256,
+            quarantineRestoredRules: true,
+            parentPhase: .failed,
+            failure: M4RestoreFailureRecord(original: "apply failed", recovery: nil),
+            resources: [],
+            rollbackLiveDatabase: legacyProof
+        )
+        try await service.writeJournal(journal)
+
+        var mismatch: M4BackupFailure?
+        do {
+            _ = try await service.rollbackExplicit(expectedLiveDatabase: legacyProof)
+            XCTFail("Expected old-format live DB proof to reject explicit rollback")
+        } catch let error as M4BackupFailure {
+            mismatch = error
+        }
+        XCTAssertEqual(mismatch, .rollbackLiveDatabaseChanged)
+        let shelf = try await shelfIDs(library)
+        XCTAssertEqual(shelf, ["local:\(imported.bookId)"])
+
+        let oversized = URL(fileURLWithPath: "/" + String(repeating: "a", count: 4_096))
+        XCTAssertGreaterThan(oversized.path.utf8.count, 4_096)
+        XCTAssertThrowsError(try CoreFileABI.libraryLiveDatabaseProof(oversized))
+
+        let relative = try XCTUnwrap(URL(string: "relative/path"))
+        XCTAssertFalse(relative.path.hasPrefix("/"))
+        XCTAssertThrowsError(try CoreFileABI.libraryLiveDatabaseProof(relative))
+
+        XCTAssertThrowsError(try ReaderCoreRuntime.libraryLiveDatabaseProof(dataDirectory: "/tmp/bad\0path"))
+
+        await library.runtime.close()
+    }
+
+    // .reconcileRequired -> .failed transition and terminal .failed non-reentry semantics.
+    func test05ReconcileRequiredTransitionsToFailedAndRejectsReentry() async throws {
+        let donorRoot = try isolatedRoot()
+        let donor = try await LibraryHost.open(
+            directory: donorRoot.appendingPathComponent("Library", isDirectory: true)
+        )
+        let source = try fixture("local-reading", "txt")
+        let imported = try await importFixture(source, runtime: donor.runtime, root: donorRoot)
+        let password = "M4 reconcile failed password"
+        let exported = try await M4BackupService(
+            dataDirectory: donor.dataDirectory, runtime: donor.runtime
+        ).export(password: password)
+
+        let targetRoot = try isolatedRoot()
+        let target = try await LibraryHost.open(
+            directory: targetRoot.appendingPathComponent("Library", isDirectory: true)
+        )
+        let service = M4BackupService(
+            dataDirectory: target.dataDirectory, runtime: target.runtime
+        )
+        try cachePackage(
+            exported.file, sha256: exported.packageSha256, in: target.dataDirectory
+        )
+        let proofAtReconcile = try await service.observeLiveDatabase()
+        let reconcileJournal = M4RestoreJournal(
+            schemaVersion: M4RestoreJournal.currentSchemaVersion,
+            operationId: "reconcile-missing-\(UUID().uuidString.lowercased())",
+            packageSha256: exported.packageSha256,
+            bundleSha256: exported.packageSha256,
+            rollbackBackupId: String(repeating: "f", count: 32),
+            rollbackSha256: String(repeating: "e", count: 64),
+            quarantineRestoredRules: false,
+            parentPhase: .reconcileRequired,
+            failure: M4RestoreFailureRecord(
+                original: "simulated apply failure",
+                recovery: "transient status check error"
+            ),
+            resources: [],
+            rollbackLiveDatabase: proofAtReconcile
+        )
+        try await service.writeJournal(reconcileJournal)
+        XCTAssertEqual(reconcileJournal.schemaVersion, 1)
+        XCTAssertTrue(reconcileJournal.requiresResume)
+        let pendingReconcile = try await service.pendingJournal()
+        XCTAssertEqual(pendingReconcile, reconcileJournal.operationId)
+
+        do {
+            _ = try await service.restore(package: exported.file, password: password)
+            XCTFail("restore must reject while .reconcileRequired is pending")
+        } catch let failure as M4BackupFailure {
+            XCTAssertEqual(failure, .journalConflict)
+        }
+
+        var failedFromReconcile: M4RestoreFailedWithoutRollback?
+        do {
+            _ = try await service.resumePending(password: password)
+            XCTFail("Expected reconcileRequired with missing parent to transition to .failed")
+        } catch let error as M4RestoreFailedWithoutRollback {
+            failedFromReconcile = error
+        }
+        XCTAssertEqual(failedFromReconcile?.originalError, "simulated apply failure")
+
+        let transitioned = try await service.readJournal()
+        XCTAssertEqual(transitioned?.parentPhase, .failed)
+        XCTAssertFalse(transitioned?.requiresResume ?? true)
+        XCTAssertEqual(transitioned?.failure?.original, "simulated apply failure")
+        XCTAssertNil(transitioned?.failure?.recovery)
+        let pendingAfterTransition = try await service.pendingJournal()
+        XCTAssertNil(pendingAfterTransition)
+        let resumedAfterTransition = try await service.resumePending(password: password)
+        XCTAssertNil(resumedAfterTransition)
+
+        // Terminal .failed does not block a fresh restore from succeeding.
+        let freshReceipt = try await service.restore(
+            package: exported.file,
+            password: password,
+            originals: [.init(bookId: imported.bookId, file: source)]
+        )
+        XCTAssertEqual(freshReceipt.status, .committedCurrent)
+        XCTAssertEqual(freshReceipt.finalizedResourceCount, 1)
+
+        await donor.runtime.close()
+        await target.runtime.close()
+    }
+
     private func shelfIDs(_ library: LibraryHost) async throws -> [String] {
         let data = try await library.runtime.request(ReaderM1.bookshelfList, .init(
             sourceKind: .all, contentKind: .text, sortBy: .title,

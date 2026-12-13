@@ -8,7 +8,16 @@ import subprocess
 import sys
 
 project = Path(__file__).resolve().parent.parent
-workspace = project.parent.parent
+
+
+def resolve_workspace(root: Path) -> Path:
+    for candidate in (root.parent, root.parent.parent, root.parent.parent.parent):
+        if (candidate / "Reader-Core").is_dir() and (candidate / "Reader-UI").is_dir():
+            return candidate
+    raise SystemExit(f"Cannot locate Reader workspace root from {root}")
+
+
+workspace = resolve_workspace(project)
 pin = json.loads((project / "Scripts/pins.json").read_text())
 
 

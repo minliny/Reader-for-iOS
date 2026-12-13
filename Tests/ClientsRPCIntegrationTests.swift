@@ -64,9 +64,9 @@ final class ClientsRPCIntegrationTests: XCTestCase {
         let root = try isolatedRoot()
         let directory = root.appendingPathComponent("library", isDirectory: true)
         let library = try await LibraryHost.open(directory: directory)
-        assertLibrary47(library, fresh: true)
+        assertLibrary50(library, fresh: true)
         let layout = try CoreFileABI.probe(directory).observation.layout?.layoutId
-        XCTAssertEqual(layout, "reader-sqlite-47-remote")
+        XCTAssertEqual(layout, "reader-sqlite-50-remote")
         let core = library.runtime
         let cases: LifeFixture = try decodeFixture("reading-lifecycle")
         let selection: ScalarFixture = try decodeFixture("scalar-selection")
@@ -109,7 +109,7 @@ final class ClientsRPCIntegrationTests: XCTestCase {
         let capacity = try await core.request(ReaderM1.runtimeStatus, .init(includeCapacity: true)).value
         XCTAssertEqual(capacity.capacity?.current.pendingDeliveryCount, 0)
         let after = try await core.request(ReaderM1.coreInfo, .init()).value
-        XCTAssertEqual(after.sqliteUserVersion, 47)
+        XCTAssertEqual(after.sqliteUserVersion, 50)
 
         let updated = try XCTUnwrap(terminal.value.progressRevision)
         for (params, reason) in [
@@ -151,8 +151,8 @@ final class ClientsRPCIntegrationTests: XCTestCase {
         XCTAssertNotEqual(currentPID, receipt.writerPID)
         let root = try testSupportDirectory.appendingPathComponent(receipt.rootName)
         let library = try await LibraryHost.open(directory: root.appendingPathComponent("library"))
-        assertLibrary47(library, fresh: false)
-        XCTAssertEqual(library.probe.observation.layout?.layoutId, "reader-sqlite-47-remote")
+        assertLibrary50(library, fresh: false)
+        XCTAssertEqual(library.probe.observation.layout?.layoutId, "reader-sqlite-50-remote")
         let core = library.runtime
         let detail = try await core.request(ReaderM1.bookshelfGet, .init(sourceId: receipt.local, bookId: receipt.book)).value
         XCTAssertEqual(detail.original?.sha256, receipt.originalSHA256)
@@ -160,7 +160,7 @@ final class ClientsRPCIntegrationTests: XCTestCase {
         let other = try await core.request(ReaderM1.readingProgressGet, .init(bookId: receipt.book, sourceId: receipt.otherSourceId)).value
         XCTAssertEqual(local.progress?.chapterOffset, receipt.offset)
         XCTAssertEqual(other.progress?.chapterOffset, receipt.otherOffset)
-        let originalHost = FileAndAssetHost(root: root.appendingPathComponent("assets"), sandboxRoots: [])
+        let originalHost = FileAndAssetHost(root: root.appendingPathComponent("Assets", isDirectory: true), sandboxRoots: [])
         let retained = try await originalHost.retained(sha256: receipt.originalSHA256)
         XCTAssertEqual(try hash(retained.path), receipt.originalSHA256)
         await core.close()
@@ -186,7 +186,8 @@ final class ClientsRPCIntegrationTests: XCTestCase {
         XCTAssertTrue(saved.stored)
         await seed.close()
         let opened = try await LibraryHost.open(directory: existingDirectory)
-        assertLibrary47(opened, fresh: false)
+        assertLibrary50(opened, fresh: false)
+        XCTAssertEqual(opened.probe.observation.layout?.layoutId, "reader-sqlite-50-remote")
         let old = try await opened.runtime.request(ReaderM1.bookshelfGet, .init(sourceId: "local", bookId: source.bookId)).value
         let position = try await opened.runtime.request(ReaderM1.readingProgressGet, .init(bookId: source.bookId, sourceId: "local")).value
         XCTAssertEqual(old.original?.sha256, source.source.sha256)
@@ -348,7 +349,7 @@ final class ClientsRPCIntegrationTests: XCTestCase {
         let library = try await LibraryHost.open(
             directory: root.appendingPathComponent("Library", isDirectory: true)
         )
-        assertLibrary47(library, fresh: true)
+        assertLibrary50(library, fresh: true)
         let runtime = library.runtime
         let assets = root.appendingPathComponent("Assets", isDirectory: true)
         let textInput = try fixture("local-reading", "txt")
@@ -443,7 +444,7 @@ final class ClientsRPCIntegrationTests: XCTestCase {
         let model = ShelfModel()
         await model.start(root: root)
         let library = try XCTUnwrap(model.library)
-        assertLibrary47(library, fresh: false)
+        assertLibrary50(library, fresh: false)
         let runtime = library.runtime
         let journal = ImportJournal(root: root.appendingPathComponent("Assets", isDirectory: true))
         let pendingAtOpen = try await journal.pending()

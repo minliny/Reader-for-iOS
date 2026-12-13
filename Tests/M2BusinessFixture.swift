@@ -116,10 +116,10 @@ extension XCTestCase {
         let library = try await LibraryHost.open(directory: root.appending(path: "library", directoryHint: .isDirectory),
                                                 host: network)
         XCTAssertEqual(library.probe.observation.freshStorage, fresh)
-        XCTAssertEqual(library.info.sqliteUserVersion, 47)
-        XCTAssertEqual(library.info.storageFormat?.format, .library47)
+        XCTAssertEqual(library.info.sqliteUserVersion, 50)
+        XCTAssertEqual(library.info.storageFormat?.format, .library50)
         if let existing = library.probe.observation.layout {
-            XCTAssertEqual(existing.layoutId, "reader-sqlite-47-remote")
+            XCTAssertEqual(existing.layoutId, "reader-sqlite-50-remote")
         }
         XCTAssertFalse(library.info.buildIdentity.gitDirty)
         print("M2_LIBRARY pid=\(ProcessInfo.processInfo.processIdentifier) core=\(library.info.buildIdentity.gitCommit) fresh=\(fresh)")

@@ -159,8 +159,9 @@ public actor M4BackupService {
         ).value
         guard Self.isBackupId(rollback.backupId),
               Self.isSHA256(rollback.sha256),
-              rollback.format == .library47,
-              rollback.schemaUserVersion == 47 else {
+              Self.isSupportedBackupFormat(
+                  rollback.format, version: rollback.schemaUserVersion
+              ) else {
             throw M4BackupFailure.invalidEnvelope
         }
         let liveDatabase = try await observeLiveDatabase()
@@ -753,5 +754,20 @@ public actor M4BackupService {
             return (.unavailable, nil)
         }
         return (.missing, nil)
+    }
+
+    private static func isSupportedBackupFormat(
+        _ format: M4RuntimeStorageBackupCreateDataFormat,
+        version: M4RuntimeStorageBackupCreateDataSchemaUserVersion
+    ) -> Bool {
+        switch (format, version) {
+        case (.library47, .v47),
+             (.library48, .v48),
+             (.library49, .v49),
+             (.library50, .v50):
+            return true
+        default:
+            return false
+        }
     }
 }

@@ -1,14 +1,14 @@
 // GENERATED FILE — DO NOT EDIT.
 // Generator: scripts/generate-protocol-bindings.mjs
 // Inputs and SHA-256 fingerprints:
-//   protocol/reader-command.schema.json  163803aec8e4950c75a7f1d214f3724d296ee782c9395e20391e0015a5cd774b
-//   protocol/reader-event.schema.json  2cc92bfb38e2f1505288fb52a26bd81bb7ad08fa73236a58af173670168c64aa
-//   protocol/reader-runtime-config.schema.json  7f80c3a548f71ab2b5d4415af83579f03c725cb0bec0fc72a1e7dc6e91368afa
+//   protocol/reader-command.schema.json  17f5aa36744c079ded5d999c84218908e4bc1a67c222f326c369dd645cac74fb
+//   protocol/reader-event.schema.json  3d32f95f2835f8fc1a45a68541284abf2a055ab7724765ec4bca3084a85af89e
+//   protocol/reader-runtime-config.schema.json  25a1d92ed101ee6710c23577a4e560f3e2af07f0edf811600d95d7ef538c5239
 //   protocol/reader-m2-bindings.schema.json  c0b186444af2c1e8facaa385f27393d66e6a573be1d1399ba86831be93b339aa
 //   protocol/reader-m2-host.schema.json  f74615cd4fa59a1d5b284f36cc958fa05c55432e9d9d773a1540c2114de4ea98
 //   protocol/reader-m2-sources.schema.json  9c18d4b3f6f9d69fa1bfbc2652afca6d247b1f4660dce8a9afc766d041786e60
 //   protocol/reader-m2-source-receipts.schema.json  ec7eb3696e653992272bd7cbf8117fa525704a73ec384e2183dbec716aa786cc
-//   protocol/reader-m2-search.schema.json  64f69b9b22522f5af679db85e0510f7779cffcfddbd294b7c52408bde5accd81
+//   protocol/reader-m2-search.schema.json  05504c32457fe81ce8f5ce9f387d5e83352b8be67451c44601cfe3545e5d9972
 //   protocol/reader-m2-download.schema.json  ad1dcd655280eff33ad53c099fa5a8d4a670e76306f0472243465408cf108554
 //   protocol/reader-m2-reading.schema.json  fbb56ca5ca79008b89175303053b185366a23aa0f25cd58b4c8f9374418b554d
 //   protocol/reader-m3-bindings.schema.json  57bab07360efa8c8d4b8034ac250d50e3da30058256c7c83d6c926a270ee5bc0
@@ -20,24 +20,6 @@
 // host can hand them between its own queues without shared mutable state.
 
 import Foundation
-
-public struct M2CacheStorageImageChapter: Codable, Sendable {
-    public let sourceId: String
-    public let bookId: String
-    public let chapterIndex: Int64
-    public let contentBytes: Int64
-    public let cachedAtSeconds: Int64?
-    public let fileTokens: [String]?
-
-    public init(sourceId: String, bookId: String, chapterIndex: Int64, contentBytes: Int64, cachedAtSeconds: Int64? = nil, fileTokens: [String]? = nil) {
-        self.sourceId = sourceId
-        self.bookId = bookId
-        self.chapterIndex = chapterIndex
-        self.contentBytes = contentBytes
-        self.cachedAtSeconds = cachedAtSeconds
-        self.fileTokens = fileTokens
-    }
-}
 
 /// Wire values of M2CacheStorageParamsContentScope.
 public enum M2CacheStorageParamsContentScope: String, Codable, Sendable, CaseIterable {
@@ -548,14 +530,18 @@ public struct M2BookSearchParams: Codable, Sendable {
     public let source: [String: ReaderM1JSONValue]?
     public let keyword: String?
     public let page: Int64?
+    public let pageReceipt: Bool?
+    public let expectedSourceVersion: String?
 
-    public init(sourceId: String, searchResponse: String? = nil, searchRequest: M2HostHttpRequest? = nil, source: [String: ReaderM1JSONValue]? = nil, keyword: String? = nil, page: Int64? = nil) {
+    public init(sourceId: String, searchResponse: String? = nil, searchRequest: M2HostHttpRequest? = nil, source: [String: ReaderM1JSONValue]? = nil, keyword: String? = nil, page: Int64? = nil, pageReceipt: Bool? = nil, expectedSourceVersion: String? = nil) {
         self.sourceId = sourceId
         self.searchResponse = searchResponse
         self.searchRequest = searchRequest
         self.source = source
         self.keyword = keyword
         self.page = page
+        self.pageReceipt = pageReceipt
+        self.expectedSourceVersion = expectedSourceVersion
     }
 }
 
@@ -566,14 +552,16 @@ public struct M2BookSearchData: Codable, Sendable {
     public let books: [M2BookSearchBookData]
     public let http: M2RemoteHttpDiagnosticsData?
     public let contentKind: M2BookSearchDataContentKind?
+    public let pageReceipt: M2BookSearchPageReceiptData?
 
-    public init(searchTiming: M2BookSearchDataSearchTiming? = nil, sourceVersion: String? = nil, sourceId: String, books: [M2BookSearchBookData], http: M2RemoteHttpDiagnosticsData? = nil, contentKind: M2BookSearchDataContentKind? = nil) {
+    public init(searchTiming: M2BookSearchDataSearchTiming? = nil, sourceVersion: String? = nil, sourceId: String, books: [M2BookSearchBookData], http: M2RemoteHttpDiagnosticsData? = nil, contentKind: M2BookSearchDataContentKind? = nil, pageReceipt: M2BookSearchPageReceiptData? = nil) {
         self.searchTiming = searchTiming
         self.sourceVersion = sourceVersion
         self.sourceId = sourceId
         self.books = books
         self.http = http
         self.contentKind = contentKind
+        self.pageReceipt = pageReceipt
     }
 }
 
@@ -629,6 +617,39 @@ public enum M2BookSearchDataContentKind: String, Codable, Sendable, CaseIterable
     case text = "text"
     case manga = "manga"
     case audio = "audio"
+}
+
+public struct M2BookSearchPageReceiptData: Codable, Sendable {
+    public let sourceId: String
+    public let sourceVersion: String?
+    public let query: String
+    public let requestedPage: Int64
+    public let state: M2BookSearchPageReceiptDataState
+    public let nextPage: Int64?
+    public let requestFingerprint: String?
+    public let responseFingerprint: String
+    public let candidateFingerprint: String
+    public let reason: String?
+
+    public init(sourceId: String, sourceVersion: String? = nil, query: String, requestedPage: Int64, state: M2BookSearchPageReceiptDataState, nextPage: Int64? = nil, requestFingerprint: String? = nil, responseFingerprint: String, candidateFingerprint: String, reason: String? = nil) {
+        self.sourceId = sourceId
+        self.sourceVersion = sourceVersion
+        self.query = query
+        self.requestedPage = requestedPage
+        self.state = state
+        self.nextPage = nextPage
+        self.requestFingerprint = requestFingerprint
+        self.responseFingerprint = responseFingerprint
+        self.candidateFingerprint = candidateFingerprint
+        self.reason = reason
+    }
+}
+
+/// Wire values of M2BookSearchPageReceiptDataState.
+public enum M2BookSearchPageReceiptDataState: String, Codable, Sendable, CaseIterable {
+    case next = "next"
+    case end = "end"
+    case unknown = "unknown"
 }
 
 public struct M2SearchBookPutParams: Codable, Sendable {
