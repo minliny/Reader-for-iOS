@@ -1,6 +1,6 @@
 {
   "pins": {
-    "core": "e2544bcd449957220621c21fa4222854da048dd0",
+    "core": "43fef24073cef178bc05192cf82c51727e37139c",
     "ui": "ffd00159d3999cec3925a650d9169a479a350ea8",
     "harmony": "756a705881bb05725ff157491c3741c5d00417ec"
   },
@@ -9,7 +9,7 @@
   "uiManifestSHA256": "f5a9b8866070e7a9537e3c99e9a6efbde226db01d0752375559713bfd7b61b5a",
   "harmonyDependencyCoreDrift": {
     "declared": "7b9410da636e0589683396ffa0f9cb926132f7e5",
-    "pinned": "e2544bcd449957220621c21fa4222854da048dd0"
+    "pinned": "43fef24073cef178bc05192cf82c51727e37139c"
   },
   "authoritySHA256": {
     "protocol/reader-command.schema.json": "17f5aa36744c079ded5d999c84218908e4bc1a67c222f326c369dd645cac74fb",

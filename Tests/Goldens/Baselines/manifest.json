@@ -1,6 +1,6 @@
 {
   "pins": {
-    "core": "e2544bcd449957220621c21fa4222854da048dd0",
+    "core": "43fef24073cef178bc05192cf82c51727e37139c",
     "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
     "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
   },
@@ -251,7 +251,7 @@
       "id": "m2-source-management",
       "milestone": "M2",
       "pins": {
-        "core": "e2544bcd449957220621c21fa4222854da048dd0",
+        "core": "43fef24073cef178bc05192cf82c51727e37139c",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
         "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
@@ -270,7 +270,7 @@
       "id": "m2-source-report",
       "milestone": "M2",
       "pins": {
-        "core": "e2544bcd449957220621c21fa4222854da048dd0",
+        "core": "43fef24073cef178bc05192cf82c51727e37139c",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
         "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
@@ -289,7 +289,7 @@
       "id": "m2-source-report-detail",
       "milestone": "M2",
       "pins": {
-        "core": "e2544bcd449957220621c21fa4222854da048dd0",
+        "core": "43fef24073cef178bc05192cf82c51727e37139c",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
         "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
@@ -308,7 +308,7 @@
       "id": "m2-subscription-diff",
       "milestone": "M2",
       "pins": {
-        "core": "e2544bcd449957220621c21fa4222854da048dd0",
+        "core": "43fef24073cef178bc05192cf82c51727e37139c",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
         "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
@@ -327,7 +327,7 @@
       "id": "m2-global-search",
       "milestone": "M2",
       "pins": {
-        "core": "e2544bcd449957220621c21fa4222854da048dd0",
+        "core": "43fef24073cef178bc05192cf82c51727e37139c",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
         "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
@@ -346,7 +346,7 @@
       "id": "m2-online-detail",
       "milestone": "M2",
       "pins": {
-        "core": "e2544bcd449957220621c21fa4222854da048dd0",
+        "core": "43fef24073cef178bc05192cf82c51727e37139c",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
         "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
@@ -365,7 +365,7 @@
       "id": "m2-source-switch",
       "milestone": "M2",
       "pins": {
-        "core": "e2544bcd449957220621c21fa4222854da048dd0",
+        "core": "43fef24073cef178bc05192cf82c51727e37139c",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
         "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
@@ -384,7 +384,7 @@
       "id": "m2-downloads",
       "milestone": "M2",
       "pins": {
-        "core": "e2544bcd449957220621c21fa4222854da048dd0",
+        "core": "43fef24073cef178bc05192cf82c51727e37139c",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
         "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
@@ -403,7 +403,7 @@
       "id": "m2-source-login",
       "milestone": "M2",
       "pins": {
-        "core": "e2544bcd449957220621c21fa4222854da048dd0",
+        "core": "43fef24073cef178bc05192cf82c51727e37139c",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
         "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
@@ -422,7 +422,7 @@
       "id": "m3-manga-reading",
       "milestone": "M3",
       "pins": {
-        "core": "e2544bcd449957220621c21fa4222854da048dd0",
+        "core": "43fef24073cef178bc05192cf82c51727e37139c",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
         "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
@@ -441,7 +441,7 @@
       "id": "m3-manga-retry",
       "milestone": "M3",
       "pins": {
-        "core": "e2544bcd449957220621c21fa4222854da048dd0",
+        "core": "43fef24073cef178bc05192cf82c51727e37139c",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
         "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
@@ -460,7 +460,7 @@
       "id": "m3-tts-capsule",
       "milestone": "M3",
       "pins": {
-        "core": "e2544bcd449957220621c21fa4222854da048dd0",
+        "core": "43fef24073cef178bc05192cf82c51727e37139c",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
         "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
@@ -479,7 +479,7 @@
       "id": "m3-tts-playback",
       "milestone": "M3",
       "pins": {
-        "core": "e2544bcd449957220621c21fa4222854da048dd0",
+        "core": "43fef24073cef178bc05192cf82c51727e37139c",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
         "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
@@ -498,7 +498,7 @@
       "id": "m3-tts-engines",
       "milestone": "M3",
       "pins": {
-        "core": "e2544bcd449957220621c21fa4222854da048dd0",
+        "core": "43fef24073cef178bc05192cf82c51727e37139c",
         "harmony": "756a705881bb05725ff157491c3741c5d00417ec",
         "ui": "ffd00159d3999cec3925a650d9169a479a350ea8"
       },
