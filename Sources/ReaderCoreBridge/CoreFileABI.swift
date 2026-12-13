@@ -101,6 +101,13 @@ public enum CoreFileABI {
         }
         try CoreTransport.check(status, operation)
         defer { rc_owned_bytes_free(&output) }
+        guard output.length <= maximumLibraryBackupIdentityBytes else {
+            throw CoreBridgeFailure.native(
+                operation: operation,
+                status: 2,
+                diagnostic: "\(operation) exceeded its 64 KiB contract"
+            )
+        }
         guard let bytes = output.data else { throw CoreBridgeFailure.invalidEvent }
         return String(decoding: UnsafeBufferPointer(start: bytes, count: output.length), as: UTF8.self)
     }

@@ -33,9 +33,17 @@ public struct LibraryHost: Sendable {
                   let layout, layout.layoutId == "reader-sqlite-50-remote" else {
                 throw CoreBridgeFailure.endpointMismatch
             }
+            if !probe.observation.freshStorage {
+                guard let existing = probe.observation.layout,
+                      let existingIdentity = existing.databaseIdentity,
+                      !existingIdentity.isEmpty,
+                      existingIdentity == layout.databaseIdentity else {
+                    throw CoreBridgeFailure.endpointMismatch
+                }
+            }
             return LibraryHost(
                 dataDirectory: directory, probe: probe,
-                supportsDedicatedSourceGroups: info.storageFormat?.format == .legacy,
+                supportsDedicatedSourceGroups: false,
                 info: info, runtime: runtime, network: network
             )
         } catch {
