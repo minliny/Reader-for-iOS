@@ -122,9 +122,11 @@ struct DownloadManagementScreen: View {
 
     private func start(_ item: DownloadBookPresentation) {
         let eligible = item.chapters.filter { $0.navigable && [.missing, .cached, .failed, .cancelled].contains($0.state) }
-        guard let first = eligible.first else { return }
+        let preferred = eligible.filter { $0.state != .failed }
+        let candidates = preferred.isEmpty ? eligible : preferred
+        guard let first = candidates.first else { return }
         var upper = first.index + 1
-        for chapter in eligible.dropFirst() {
+        for chapter in candidates.dropFirst() {
             guard chapter.index == upper else { break }
             upper += 1
         }
@@ -132,6 +134,10 @@ struct DownloadManagementScreen: View {
     }
 
     private func start(_ reference: OnlineBookReference, range: [Int64]) {
+        guard !reference.isManga else {
+            feedback("当前版本暂不支持漫画离线下载", key: "download-manga-unsupported")
+            return
+        }
         do {
             let operation = try coordinator.begin(.init(sourceId: reference.sourceId, bookId: reference.bookId,
                                                         chapterRange: range, contentKind: .text))
