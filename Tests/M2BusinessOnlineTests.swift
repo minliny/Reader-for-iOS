@@ -252,6 +252,7 @@ extension M2BusinessJourneyTests {
         XCTAssertEqual(failure.value.details?.reason, "CATALOG_CURRENT_CHAPTER_UNRESOLVED")
         let preserved = try await online.cachedDirectory(sourceId: source.id, bookId: source.bookID)
         XCTAssertEqual(preserved?.revision, priorVersion)
+        XCTAssertEqual(preserved?.chapters.first?.title, "第一章")
         XCTAssertEqual(preserved?.chapters.last?.title, "第四章")
         let stillValid = try await online.resolveTarget(oldTarget)
         XCTAssertEqual(stillValid.chapterIndex, 0)

@@ -264,7 +264,7 @@ class Handler(BaseHTTPRequestHandler):
             if mode == "toc2":
                 titles = (*CHAPTERS, "第五章")
             elif mode == "tocRewrite":
-                titles = (*CHAPTERS[:-1], "第四章（被改写）")
+                titles = ("改写后的开篇章节", *CHAPTERS[1:])
             entries = "".join(f'<li><a href="{root}/chapter/{index}">{title}</a></li>'
                               for index, title in enumerate(titles, start=1))
             self.html(f'<ol class="toc">{entries}</ol>')
