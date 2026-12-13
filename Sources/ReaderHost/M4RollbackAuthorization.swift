@@ -1,7 +1,6 @@
 import CryptoKit
 import Foundation
 import ReaderCoreBridge
-import SQLite3
 
 public struct M4LiveDatabaseProof: Codable, Sendable, Equatable {
     public let databaseIdentity: String
@@ -42,30 +41,30 @@ public struct M4PhysicalRollbackReceipt: Sendable, Equatable {
 }
 
 public enum M4LiveDatabaseObserver {
-    private struct BackupIdentityPayload: Decodable {
+    private struct LiveDatabaseProofPayload: Decodable {
         let schemaVersion: Int
+        let databaseIdentity: String?
         let libraryId: String?
         let writerInstanceId: String?
+        let writeGeneration: String?
     }
 
     public static func observe(dataDirectory: URL) throws -> M4LiveDatabaseProof {
-        let probe = try CoreFileABI.probe(dataDirectory)
-        guard let databaseIdentity = probe.observation.layout?.databaseIdentity,
-              isHex(databaseIdentity, count: 64) else {
-            throw M4BackupFailure.rollbackAuthorizationRequired
-        }
-        let identityJSON = try CoreFileABI.libraryBackupIdentity(dataDirectory)
-        let identity = try JSONDecoder().decode(
-            BackupIdentityPayload.self, from: Data(identityJSON.utf8)
+        let proofJSON = try CoreFileABI.libraryLiveDatabaseProof(dataDirectory)
+        let payload = try JSONDecoder().decode(
+            LiveDatabaseProofPayload.self, from: Data(proofJSON.utf8)
         )
-        guard identity.schemaVersion == 1,
-              let libraryId = identity.libraryId,
+        guard payload.schemaVersion == 1,
+              let databaseIdentity = payload.databaseIdentity,
+              isHex(databaseIdentity, count: 64),
+              let libraryId = payload.libraryId,
               isHex(libraryId, count: 32),
-              let writerInstanceId = identity.writerInstanceId,
-              isHex(writerInstanceId, count: 64) else {
+              let writerInstanceId = payload.writerInstanceId,
+              isHex(writerInstanceId, count: 64),
+              let writeGeneration = payload.writeGeneration,
+              isValidWriteGeneration(writeGeneration) else {
             throw M4BackupFailure.rollbackAuthorizationRequired
         }
-        let writeGeneration = try readWriteGeneration(dataDirectory: dataDirectory)
         return M4LiveDatabaseProof(
             databaseIdentity: databaseIdentity,
             libraryId: libraryId,
@@ -74,97 +73,15 @@ public enum M4LiveDatabaseObserver {
         )
     }
 
-    private static func readWriteGeneration(dataDirectory: URL) throws -> String {
-        let dbURL = dataDirectory.appendingPathComponent("reader-core.sqlite3")
-        guard FileManager.default.fileExists(atPath: dbURL.path) else {
-            throw M4BackupFailure.rollbackAuthorizationRequired
+    private static func isValidWriteGeneration(_ value: String) -> Bool {
+        let parts = value.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+        guard parts.count == 2 else { return false }
+        let generation = parts[0]
+        guard (1...20).contains(generation.count),
+              generation.utf8.allSatisfy({ (48...57).contains($0) }) else {
+            return false
         }
-        var handle: OpaquePointer?
-        guard sqlite3_open_v2(dbURL.path, &handle, SQLITE_OPEN_READONLY, nil) == SQLITE_OK,
-              let db = handle else {
-            if let handle { sqlite3_close(handle) }
-            throw M4BackupFailure.rollbackAuthorizationRequired
-        }
-        defer { sqlite3_close(db) }
-        guard sqlite3_busy_timeout(db, 250) == SQLITE_OK else {
-            throw M4BackupFailure.rollbackAuthorizationRequired
-        }
-        try execSQL(db, "PRAGMA query_only = ON;")
-        guard try queryInt64(db, "PRAGMA query_only;") == 1 else {
-            throw M4BackupFailure.rollbackAuthorizationRequired
-        }
-        try execSQL(db, "BEGIN DEFERRED;")
-        var committed = false
-        defer {
-            if !committed {
-                _ = sqlite3_exec(db, "ROLLBACK;", nil, nil, nil)
-            }
-        }
-        let syncClockEpoch = try queryInt64(
-            db, "SELECT COALESCE((SELECT epoch FROM library_sync_clock WHERE id = 1), 0);"
-        )
-        let auxMetrics = [
-            "receipts=\(try queryInt64Pair(db, "SELECT COUNT(*), COALESCE(MAX(rowid), 0) FROM library_metadata_restore_receipts;"))",
-            "adoptions=\(try queryInt64(db, "SELECT COUNT(*) FROM library_resource_adoptions;"))",
-            "downloads=\(try queryInt64Triple(db, "SELECT COUNT(*), COALESCE(MAX(rowid), 0), COALESCE(MAX(updated_at), 0) FROM chapter_download_queue;"))",
-            "cache=\(try queryInt64Triple(db, "SELECT COUNT(*), COALESCE(MAX(rowid), 0), COALESCE(SUM(length(key) + length(payload)), 0) FROM cache;"))",
-            "journals=\(try queryInt64Pair(db, "SELECT COUNT(*), COALESCE(MAX(rowid), 0) FROM library_identity_journals;"))",
-            "syncLog=\(try queryInt64Pair(db, "SELECT COUNT(*), COALESCE(MAX(rowid), 0) FROM library_sync_log_receipts;"))",
-            "switchTx=\(try queryInt64Pair(db, "SELECT COUNT(*), COALESCE(MAX(rowid), 0) FROM source_switch_transactions;"))",
-            "docClock=\(try queryInt64(db, "SELECT COALESCE((SELECT generation FROM reader_document_clock WHERE id = 1), 0);"))",
-            "cacheTotals=\(try queryInt64Pair(db, "SELECT COALESCE((SELECT entry_count FROM chapter_cache_totals WHERE singleton = 1), 0), COALESCE((SELECT content_bytes FROM chapter_cache_totals WHERE singleton = 1), 0);"))",
-        ].joined(separator: ";")
-        try execSQL(db, "COMMIT;")
-        committed = true
-        let auxDigest = SHA256.hash(data: Data(auxMetrics.utf8))
-            .map { String(format: "%02x", $0) }
-            .joined()
-        return "\(syncClockEpoch):\(auxDigest)"
-    }
-
-    private static func execSQL(_ db: OpaquePointer, _ sql: String) throws {
-        guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else {
-            throw M4BackupFailure.rollbackAuthorizationRequired
-        }
-    }
-
-    private static func queryInt64(_ db: OpaquePointer, _ sql: String) throws -> Int64 {
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else {
-            if let stmt { sqlite3_finalize(stmt) }
-            throw M4BackupFailure.rollbackAuthorizationRequired
-        }
-        defer { sqlite3_finalize(stmt) }
-        guard sqlite3_step(stmt) == SQLITE_ROW else {
-            throw M4BackupFailure.rollbackAuthorizationRequired
-        }
-        return sqlite3_column_int64(stmt, 0)
-    }
-
-    private static func queryInt64Pair(_ db: OpaquePointer, _ sql: String) throws -> String {
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else {
-            if let stmt { sqlite3_finalize(stmt) }
-            throw M4BackupFailure.rollbackAuthorizationRequired
-        }
-        defer { sqlite3_finalize(stmt) }
-        guard sqlite3_step(stmt) == SQLITE_ROW else {
-            throw M4BackupFailure.rollbackAuthorizationRequired
-        }
-        return "\(sqlite3_column_int64(stmt, 0)):\(sqlite3_column_int64(stmt, 1))"
-    }
-
-    private static func queryInt64Triple(_ db: OpaquePointer, _ sql: String) throws -> String {
-        var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else {
-            if let stmt { sqlite3_finalize(stmt) }
-            throw M4BackupFailure.rollbackAuthorizationRequired
-        }
-        defer { sqlite3_finalize(stmt) }
-        guard sqlite3_step(stmt) == SQLITE_ROW else {
-            throw M4BackupFailure.rollbackAuthorizationRequired
-        }
-        return "\(sqlite3_column_int64(stmt, 0)):\(sqlite3_column_int64(stmt, 1)):\(sqlite3_column_int64(stmt, 2))"
+        return isHex(String(parts[1]), count: 64)
     }
 
     private static func isHex(_ value: String, count: Int) -> Bool {

@@ -9,13 +9,17 @@ final class M4BackupWireTests: XCTestCase {
         let backupId = String(repeating: "a", count: 32)
         let sha256 = String(repeating: "b", count: 64)
         func result(
-            restored: Bool = true, backupId: String, sha256: String
+            restored: Bool = true,
+            backupId: String,
+            sha256: String,
+            format: M4RuntimeStorageBackupRestoreDataFormat = .library50,
+            schemaUserVersion: M4RuntimeStorageBackupRestoreDataSchemaUserVersion = .v50
         ) -> M4RuntimeStorageBackupRestoreData {
             .init(
                 backupId: backupId,
                 sha256: sha256,
-                format: .library47,
-                schemaUserVersion: 47,
+                format: format,
+                schemaUserVersion: schemaUserVersion,
                 restored: restored,
                 revokedResourceGrants: 0,
                 resourceEvidenceRequiringValidation: 0
@@ -26,6 +30,25 @@ final class M4BackupWireTests: XCTestCase {
             backupId: backupId,
             expectedSha256: sha256
         ))
+        for (format, version) in [
+            (M4RuntimeStorageBackupRestoreDataFormat.library47, M4RuntimeStorageBackupRestoreDataSchemaUserVersion.v47),
+            (.library48, .v48),
+            (.library49, .v49),
+            (.library50, .v50),
+        ] {
+            XCTAssertNoThrow(try M4PhysicalRollbackValidation.requireSuccess(
+                result(backupId: backupId, sha256: sha256, format: format, schemaUserVersion: version),
+                backupId: backupId,
+                expectedSha256: sha256
+            ))
+        }
+        XCTAssertThrowsError(try M4PhysicalRollbackValidation.requireSuccess(
+            result(backupId: backupId, sha256: sha256, format: .library50, schemaUserVersion: .v47),
+            backupId: backupId,
+            expectedSha256: sha256
+        )) {
+            XCTAssertEqual($0 as? M4BackupFailure, .physicalRollbackResultInvalid)
+        }
         XCTAssertThrowsError(try M4PhysicalRollbackValidation.requireSuccess(
             result(restored: false, backupId: backupId, sha256: sha256),
             backupId: backupId,

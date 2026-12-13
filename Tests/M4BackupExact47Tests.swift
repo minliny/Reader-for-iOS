@@ -259,7 +259,7 @@ extension M4BackupTests {
                 + "op=\(receipt.operationId) status=\(receipt.status.rawValue) "
                 + "resources=2 finalized=1 missingOriginal=1 "
                 + "groups=1 "
-                + "layout=reader-sqlite-47-remote"
+                + "layout=reader-sqlite-50-remote"
         )
         await donor.runtime.close()
         await target.runtime.close()
@@ -642,9 +642,9 @@ extension M4BackupTests {
             "dedicated-library", isDirectory: true
         )
         let donor = try await openLegacyRuntime(donorDirectory)
-        XCTAssertNotEqual(
+        XCTAssertEqual(
             try CoreFileABI.probe(donorDirectory).observation.layout?.layoutId,
-            "reader-sqlite-47-remote"
+            "reader-sqlite-44-v1"
         )
         let group = try await createStandaloneGroup(
             donor, name: "Standalone Empty"
@@ -693,7 +693,7 @@ extension M4BackupTests {
                 runtime: target.runtime,
                 quarantineRestoredRules: true
             )
-            XCTFail("Exact47 accepted a standalone empty source group")
+            XCTFail("Remote library accepted a standalone empty source group")
         } catch let failure as CoreRequestFailure {
             XCTAssertEqual(
                 failure.m2Value.details?.category, "STORAGE_FAILURE"
@@ -713,7 +713,7 @@ extension M4BackupTests {
             _ = try await service.restore(
                 package: exported.file, password: password
             )
-            XCTFail("Exact47 service restore accepted an empty group")
+            XCTFail("Remote library service restore accepted an empty group")
         } catch let error as M4RestoreFailedWithoutRollback {
             failedWithoutRollback = error
         }

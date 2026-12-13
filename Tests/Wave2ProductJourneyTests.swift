@@ -41,7 +41,7 @@ final class Wave2ProductJourneyTests: XCTestCase {
         defer { window.isHidden = true }
         try await eventually("empty production shelf") { model.books?.isEmpty == true }
         let library = try XCTUnwrap(model.library)
-        assertLibrary47(library, fresh: true)
+        assertLibrary50(library, fresh: true)
         let files = try XCTUnwrap(model.files)
         let runtime = library.runtime
         let picker = DocumentPicker(onSelect: model.importFiles, onCancel: {})
@@ -132,7 +132,7 @@ final class Wave2ProductJourneyTests: XCTestCase {
         await runtime.close()
         let pid = ProcessInfo.processInfo.processIdentifier
         try JSONEncoder().encode(ProductJourneyReceipt(rootName: root.lastPathComponent, pid: pid, entries: entries)).write(to: receiptURL)
-        print("M1_PRODUCT_WRITE pid=\(pid) count=\(entries.count) layout=reader-sqlite-47-remote")
+        print("M1_PRODUCT_WRITE pid=\(pid) count=\(entries.count) layout=reader-sqlite-50-remote")
     }
 
     func test02ProductIndependentColdRestoresThreeNativeAnchors() async throws {
@@ -147,7 +147,7 @@ final class Wave2ProductJourneyTests: XCTestCase {
         defer { window.isHidden = true }
         try await eventually("cold production book shelf") { model.books?.count == 3 }
         let library = try XCTUnwrap(model.library)
-        assertLibrary47(library, fresh: false)
+        assertLibrary50(library, fresh: false)
         let runtime = library.runtime
         let files = try XCTUnwrap(model.files)
         for entry in receipt.entries {

@@ -2,7 +2,14 @@
 set -euo pipefail
 
 project="$(cd "$(dirname "$0")/.." && pwd)"
-workspace="$(cd "$project/../.." && pwd)"
+workspace="$project"
+while [[ "$workspace" != "/" && ! -d "$workspace/Reader-Core" ]]; do
+  workspace="$(dirname "$workspace")"
+done
+if [[ ! -d "$workspace/Reader-Core" ]]; then
+  echo "Cannot locate Reader workspace root containing Reader-Core from $project" >&2
+  exit 1
+fi
 pin="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["core"])' "$project/Scripts/pins.json")"
 snapshot="$project/.build/core-source/$pin"
 mkdir -p "$(dirname "$snapshot")"
@@ -26,7 +33,6 @@ node "$snapshot/scripts/build-input-snapshot.mjs" capture "$project/.build/core-
 
 (
   cd "$snapshot"
-  export CARGO_TARGET_DIR="$project/.build/core-target"
   export IOS_XCFRAMEWORK_OUTPUT="$project/.build/ReaderCore.xcframework"
   export IOS_TARGETS="${IOS_TARGETS:-aarch64-apple-ios aarch64-apple-ios-sim}"
   export IPHONEOS_DEPLOYMENT_TARGET=17.0

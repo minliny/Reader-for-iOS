@@ -20,7 +20,7 @@ extension M4BackupTests {
             try CoreFileABI.probe(
                 library.dataDirectory
             ).observation.layout?.layoutId,
-            "reader-sqlite-47-remote"
+            "reader-sqlite-50-remote"
         )
         XCTAssertFalse(library.supportsDedicatedSourceGroups)
     }

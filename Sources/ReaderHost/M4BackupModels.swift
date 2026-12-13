@@ -306,10 +306,24 @@ public enum M4PhysicalRollbackValidation {
         guard result.restored,
               result.backupId == backupId,
               result.sha256 == expectedSha256,
-              result.format == .library47,
-              result.schemaUserVersion == 47 else {
+              isSupportedFormat(result.format, version: result.schemaUserVersion) else {
             throw M4BackupFailure.physicalRollbackResultInvalid
         }
         return result
+    }
+
+    private static func isSupportedFormat(
+        _ format: M4RuntimeStorageBackupRestoreDataFormat,
+        version: M4RuntimeStorageBackupRestoreDataSchemaUserVersion
+    ) -> Bool {
+        switch (format, version) {
+        case (.library47, .v47),
+             (.library48, .v48),
+             (.library49, .v49),
+             (.library50, .v50):
+            return true
+        default:
+            return false
+        }
     }
 }

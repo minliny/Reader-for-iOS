@@ -59,10 +59,11 @@ extension XCTestCase {
         return receipt
     }
 
-    func assertLibrary47(_ library: LibraryHost, fresh: Bool, file: StaticString = #filePath, line: UInt = #line) {
+    func assertLibrary50(_ library: LibraryHost, fresh: Bool, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertEqual(library.probe.observation.freshStorage, fresh)
-        XCTAssertEqual(library.info.sqliteUserVersion, 47)
-        XCTAssertEqual(library.info.storageFormat?.format, .library47)
+        XCTAssertEqual(library.info.sqliteUserVersion, 50)
+        XCTAssertEqual(library.info.storageFormat?.format, .library50)
+        XCTAssertFalse(library.supportsDedicatedSourceGroups)
         XCTAssertEqual(library.info.abiVersion, 1)
         XCTAssertFalse(library.info.buildIdentity.gitDirty)
         do {

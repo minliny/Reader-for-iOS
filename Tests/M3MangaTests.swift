@@ -52,7 +52,7 @@ final class M3MangaTests: XCTestCase {
         let library = try await LibraryHost.open(directory: root)
         let network = try XCTUnwrap(library.network)
         XCTAssertTrue(network.capabilities.contains(.mangaResourceTransfer))
-        assertLibrary47(library, fresh: true)
+        assertLibrary50(library, fresh: true)
         let runtime = library.runtime
         try await M3Fixture.install(root: "/m3/manga", sourceId: input.sourceId, bookId: input.bookId,
                                     manga: true, runtime: runtime)
@@ -144,7 +144,7 @@ final class M3MangaTests: XCTestCase {
         _ = try XCTUnwrap(UUID(uuidString: checkpoint.rootName))
         let root = try testSupportDirectory.appending(path: checkpoint.rootName, directoryHint: .isDirectory)
         let library = try await LibraryHost.open(directory: root)
-        assertLibrary47(library, fresh: false)
+        assertLibrary50(library, fresh: false)
         let network = try XCTUnwrap(library.network)
         let coordinator = MangaReadingCoordinator(runtime: library.runtime, host: network)
         try await coordinator.open(sourceId: input.sourceId, bookId: input.bookId)
@@ -329,7 +329,7 @@ final class M3MangaTests: XCTestCase {
         XCTAssertEqual(raw.status, "in_progress")
         XCTAssertEqual(raw.attempts, checkpoint.initialAttempts)
         let library = try await LibraryHost.open(directory: root)
-        assertLibrary47(library, fresh: false)
+        assertLibrary50(library, fresh: false)
         let network = try XCTUnwrap(library.network)
         let book = OnlineBookReference(
             sourceId: checkpoint.book.sourceId, bookId: checkpoint.book.bookId, title: checkpoint.book.title,
@@ -436,7 +436,7 @@ final class M3MangaTests: XCTestCase {
         XCTAssertNotEqual(pid, checkpoint.pid)
         let root = try testSupportDirectory.appending(path: checkpoint.rootName, directoryHint: .isDirectory)
         let library = try await LibraryHost.open(directory: root)
-        assertLibrary47(library, fresh: false)
+        assertLibrary50(library, fresh: false)
         let journalURL = try switchRecoveryJournalURL()
         let journal = M3MangaSourceSwitchJournal(url: journalURL)
         let target = OnlineBookReference(
