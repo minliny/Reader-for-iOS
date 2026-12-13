@@ -214,3 +214,85 @@ extension M2BusinessJourneyTests {
         XCTAssertEqual(actual.payloadFingerprint, expected.payloadFingerprint)
     }
 }
+
+@MainActor
+final class DownloadAndProgressReconcileTests: XCTestCase {
+    func testDownloadNextRangePrefersNonFailedSortsAndRejectsManga() {
+        let book = OnlineBookReference(sourceId: "src-1", bookId: "book-1", title: "小说", isManga: false)
+        let presentation = DownloadBookPresentation(
+            book: book,
+            total: 4,
+            chapters: [
+                .init(index: 3, title: "Ch3", state: .missing),
+                .init(index: 0, title: "Ch0", state: .failed),
+                .init(index: 2, title: "Ch2", state: .missing),
+                .init(index: 1, title: "Ch1", state: .completed),
+            ]
+        )
+        XCTAssertEqual(presentation.nextDownloadRange, [2, 4])
+
+        let onlyFailed = DownloadBookPresentation(
+            book: book,
+            total: 2,
+            chapters: [
+                .init(index: 1, title: "Ch1", state: .failed),
+                .init(index: 0, title: "Ch0", state: .failed),
+            ]
+        )
+        XCTAssertEqual(onlyFailed.nextDownloadRange, [0, 2])
+
+        let mangaBook = OnlineBookReference(sourceId: "src-2", bookId: "manga-1", title: "漫画", isManga: true)
+        let mangaPresentation = DownloadBookPresentation(
+            book: mangaBook,
+            total: 1,
+            chapters: [.init(index: 0, title: "M0", state: .missing)]
+        )
+        XCTAssertNil(mangaPresentation.nextDownloadRange)
+        XCTAssertNil(DownloadBookPresentation(book: book, total: 1, chapters: presentation.chapters, active: true).nextDownloadRange)
+    }
+
+    func testReadingSessionDrainReentrancyAndStaleGenerationSettle() async throws {
+        let root = try isolatedRoot()
+        let library = try await LibraryHost.open(directory: root)
+        let runtime = library.runtime
+        let input = try fixture("local-reading", "txt")
+        let receipt = try await importFixture(input, runtime: runtime, root: root)
+        let toc = try await runtime.request(ReaderM1.localBookToc, .init(bookId: receipt.bookId)).value
+        let detail = try await runtime.request(
+            ReaderM1.bookshelfGet, .init(sourceId: "local", bookId: receipt.bookId)
+        ).value
+        let shelfBook = try XCTUnwrap(detail.book)
+        let original = try XCTUnwrap(detail.original)
+        let files = FileAndAssetHost(
+            root: root.appendingPathComponent("Assets", isDirectory: true),
+            sandboxRoots: [input.deletingLastPathComponent()]
+        )
+        let session = ReadingSessionCoordinator(runtime: runtime)
+        await session.begin(
+            book: shelfBook, chapters: toc.toc, original: original, files: files, startChapter: toc.toc.first?.index
+        )
+        let expected = session.generation
+        session.measured(3, expected: expected)
+        let firstDrain = Task { await session.drain() }
+        await Task.yield()
+        session.measured(8, expected: expected)
+        let secondOk = await session.drain()
+        let firstOk = await firstDrain.value
+        XCTAssertTrue(firstOk)
+        XCTAssertTrue(secondOk)
+
+        let stored = try await runtime.request(
+            ReaderM1.readingProgressGet, .init(bookId: receipt.bookId, sourceId: "local")
+        ).value
+        XCTAssertEqual(stored.progress?.chapterOffset, 8)
+
+        session.measured(15, expected: expected)
+        let staleTask = Task { await session.drain() }
+        await Task.yield()
+        session.retirePage()
+        let staleResult = await staleTask.value
+        XCTAssertFalse(staleResult)
+        XCTAssertNil(session.recovery)
+        await runtime.close()
+    }
+}

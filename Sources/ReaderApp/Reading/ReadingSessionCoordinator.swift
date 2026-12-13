@@ -269,7 +269,7 @@ final class ReadingSessionCoordinator {
 
     @discardableResult
     func drain() async -> Bool {
-        if let inFlight { _ = await inFlight.value }
+        while let pending = inFlight { _ = await pending.value }
         guard ready, let entity, let chapter else { return true }
         if recovery != nil && !bookmarkRecovery { return false }
         let scalar = position
@@ -302,6 +302,7 @@ final class ReadingSessionCoordinator {
             guard receipt.stored, receipt.chapterIndex == chapter, receipt.chapterOffset == Int64(scalar) else {
                 throw CoreBridgeFailure.endpointMismatch
             }
+            guard expected == generation else { return false }
             positionRevision = receipt.progressRevision
             lastSaved = (chapter, scalar)
             return true

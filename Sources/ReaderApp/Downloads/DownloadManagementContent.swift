@@ -31,6 +31,21 @@ struct DownloadBookPresentation: Identifiable, Sendable {
             $0.navigable && [.missing, .cached, .failed, .cancelled].contains($0.state)
         }
     }
+    var nextDownloadRange: [Int64]? {
+        guard !book.isManga, !active, !recovering else { return nil }
+        let eligible = chapters
+            .filter { $0.navigable && [.missing, .cached, .failed, .cancelled].contains($0.state) }
+            .sorted { $0.index < $1.index }
+        let preferred = eligible.filter { $0.state != .failed }
+        let candidates = preferred.isEmpty ? eligible : preferred
+        guard let first = candidates.first else { return nil }
+        var upper = first.index + 1
+        for chapter in candidates.dropFirst() {
+            guard chapter.index == upper else { break }
+            upper += 1
+        }
+        return [first.index, upper]
+    }
 }
 
 struct DownloadManagementContent: View {
