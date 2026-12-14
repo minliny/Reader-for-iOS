@@ -1,6 +1,7 @@
 import Foundation
 import ReaderCoreBridge
-import ReaderHost
+@testable import ReaderApp
+@testable import ReaderHost
 import XCTest
 
 @MainActor
@@ -121,5 +122,133 @@ final class M4BackupPreviewBindingTests: XCTestCase {
         XCTAssertTrue(backups.isEmpty, "Unexpected physical backup files: \(backups)")
         let observedDb = try await service.observeLiveDatabase()
         XCTAssertEqual(observedDb, expectedDb)
+    }
+
+    func testPackageBindingStateTransitionsAndErrorPreservation() {
+        let packageA = URL(fileURLWithPath: "/tmp/package-a.readerbackup")
+        let packageB = URL(fileURLWithPath: "/tmp/package-b.readerbackup")
+        let originalFile = URL(fileURLWithPath: "/tmp/book-1.txt")
+        let shaA = String(repeating: "a", count: 64)
+        let shaB = String(repeating: "b", count: 64)
+
+        var state = M4BackupPackageBindingState()
+        XCTAssertFalse(state.canRestore)
+
+        // Selecting a package enables inspect only; restore stays disabled until previewed.
+        state.selectPackage(packageA)
+        XCTAssertEqual(state.selectedPackage, packageA)
+        XCTAssertNil(state.preview)
+        XCTAssertFalse(state.canRestore)
+
+        let previewA = makePackagePreview(packageSha256: shaA, bookId: "book-1")
+        state.applyInspection(previewA)
+        XCTAssertTrue(state.canRestore)
+        XCTAssertEqual(state.preview?.packageSha256, shaA)
+        XCTAssertEqual(state.originals.count, 1)
+
+        state.selection.select(originalFile, for: "book-1")
+        XCTAssertEqual(state.selection.file(for: "book-1"), originalFile)
+
+        let receiptA = LibraryRestoreReceipt(
+            operationId: "op-1",
+            packageSha256: shaA,
+            status: .committedCurrent,
+            rollbackBackupId: "0123456789abcdef0123456789abcdef",
+            resources: []
+        )
+        state.applyRestore(receiptA)
+        XCTAssertEqual(state.restoreReceipt, receiptA)
+
+        // Beginning a new inspection clears any stale restoreReceipt immediately.
+        state.beginInspect()
+        XCTAssertNil(state.restoreReceipt)
+        XCTAssertTrue(state.canRestore)
+
+        // Failing inspect clears the stale preview, originals, and original selections.
+        state.failInspect()
+        XCTAssertNil(state.preview)
+        XCTAssertTrue(state.originals.isEmpty)
+        XCTAssertTrue(state.selection.files.isEmpty)
+        XCTAssertFalse(state.canRestore)
+
+        // Re-inspecting and selecting an original again, then failing restore with a non-mismatch error:
+        // restoreReceipt clears, while preview, originals, and selected original stay intact.
+        state.applyInspection(previewA)
+        state.selection.select(originalFile, for: "book-1")
+        state.applyRestore(receiptA)
+        state.failRestore(M4BackupFailure.journalConflict)
+        XCTAssertNil(state.restoreReceipt)
+        XCTAssertTrue(state.canRestore)
+        XCTAssertEqual(state.preview?.packageSha256, shaA)
+        XCTAssertEqual(state.originals.count, 1)
+        XCTAssertEqual(state.selection.file(for: "book-1"), originalFile)
+
+        // Failing restore with previewMismatch withdraws preview, originals, selection, and receipt.
+        state.failRestore(M4BackupFailure.previewMismatch)
+        XCTAssertFalse(state.canRestore)
+        XCTAssertNil(state.preview)
+        XCTAssertTrue(state.originals.isEmpty)
+        XCTAssertTrue(state.selection.files.isEmpty)
+        XCTAssertNil(state.restoreReceipt)
+
+        // Failing restore with packageHashMismatch also withdraws preview, originals, selection, and receipt.
+        state.applyInspection(previewA)
+        state.selection.select(originalFile, for: "book-1")
+        state.applyRestore(receiptA)
+        state.failRestore(M4BackupFailure.packageHashMismatch)
+        XCTAssertFalse(state.canRestore)
+        XCTAssertNil(state.preview)
+        XCTAssertTrue(state.originals.isEmpty)
+        XCTAssertTrue(state.selection.files.isEmpty)
+        XCTAssertNil(state.restoreReceipt)
+
+        // Picking a new package resets preview, originals, selection, and receipt.
+        state.applyInspection(makePackagePreview(packageSha256: shaB, bookId: "book-2"))
+        state.selection.select(originalFile, for: "book-2")
+        state.applyRestore(receiptA)
+        state.selectPackage(packageB)
+        XCTAssertEqual(state.selectedPackage, packageB)
+        XCTAssertFalse(state.canRestore)
+        XCTAssertNil(state.preview)
+        XCTAssertTrue(state.originals.isEmpty)
+        XCTAssertTrue(state.selection.files.isEmpty)
+        XCTAssertNil(state.restoreReceipt)
+
+        // Direct clearPreview() clears preview, originals, and selection.
+        state.applyInspection(previewA)
+        state.selection.select(originalFile, for: "book-1")
+        state.clearPreview()
+        XCTAssertFalse(state.canRestore)
+        XCTAssertNil(state.preview)
+        XCTAssertTrue(state.originals.isEmpty)
+        XCTAssertTrue(state.selection.files.isEmpty)
+    }
+
+    private func makePackagePreview(packageSha256: String, bookId: String) -> M4BackupPackagePreview {
+        let inspection = M4LibraryPackageInspectData(
+            format: "reader.library.package",
+            version: 2,
+            packageSha256: packageSha256,
+            byteLength: 1024,
+            createdAtUnixMillis: 1_700_000_000_000,
+            scope: "coreLibraryMetadata",
+            resourcesIncluded: false,
+            counts: M4LibraryPackageInspectCounts(
+                books: 1,
+                shelfEntries: 1,
+                progressEntries: 0,
+                historyEntries: 0,
+                bookmarks: 0,
+                highlights: 0,
+                groups: 0,
+                readRecords: 0,
+                sources: 0,
+                configurationEntries: 0
+            )
+        )
+        return M4BackupPackagePreview(
+            inspection: inspection,
+            originals: [LibraryBackupLocalOriginal(bookId: bookId, original: nil)]
+        )
     }
 }
