@@ -65,4 +65,66 @@ final class SourceReportSummaryTests: XCTestCase {
         errored.error = "书源未返回检测结果"
         XCTAssertEqual(errored.filter, .failed)
     }
+
+    func testDiagnosticMappingCoversCoreReasonsLegacyCodesAndUnsupportedContentKinds() {
+        let coreExpected: [(String, String)] = [
+            ("network", "网络请求或连接失败，请检查网络环境或站点连通性后重试。"),
+            ("login", "书源需要登录验证，请先登录账号后再重新检测。"),
+            ("storage", "本地书源数据读取异常，请确认书源已保存后重试。"),
+            ("request", "请求构造失败，请检查搜索或请求规则配置。"),
+            ("parse", "规则解析失败，未提取到预期内容，请检查当前层级规则。"),
+        ]
+        for (reason, expected) in coreExpected {
+            XCTAssertEqual(userFacingSourceDiagnostic(status: .fail, reason: reason, contentKind: nil), expected, reason)
+        }
+
+        let legacyExpected: [(String, String)] = [
+            ("SOURCE_DISABLED", "书源已停用"),
+            ("HTTP_ERROR", "服务响应失败"),
+            ("TIMEOUT", "请求超时"),
+            ("CAPABILITY_UNAVAILABLE", "所需平台能力不可用"),
+            ("LOGIN_REQUIRED", "需要登录后重新检测"),
+            ("no_search_results", "没有找到匹配结果"),
+        ]
+        for (reason, expected) in legacyExpected {
+            XCTAssertEqual(userFacingSourceDiagnostic(status: .fail, reason: reason, contentKind: nil), expected, reason)
+        }
+
+        XCTAssertEqual(
+            userFacingSourceDiagnostic(status: .fail, reason: "quantum_flux", contentKind: nil),
+            "可检查当前层级规则后重新检测。"
+        )
+        XCTAssertNil(userFacingSourceDiagnostic(status: .pass, reason: nil, contentKind: nil))
+        XCTAssertNil(userFacingSourceDiagnostic(status: .fail, reason: nil, contentKind: nil))
+
+        let unsupportedExpected: [(M2SourceCheckReportContentKind?, String)] = [
+            (.image, "当前为图片/漫画内容，纯文本阅读器暂不支持正文文本校验。"),
+            (.urlOnly, "当前仅返回外部链接，纯文本阅读器暂不支持正文文本校验。"),
+            (.audio, "当前为有声/音频内容，纯文本阅读器暂不支持正文文本校验。"),
+            (nil, "该书源内容类型当前不支持纯文本校验。"),
+        ]
+        for (kind, expected) in unsupportedExpected {
+            for reason in ["parse", nil] as [String?] {
+                XCTAssertEqual(
+                    userFacingSourceDiagnostic(status: .notSupported, reason: reason, contentKind: kind),
+                    expected,
+                    "\(kind?.rawValue ?? "nil"):\(reason ?? "nil")"
+                )
+            }
+        }
+
+        // Verify SourceReportRow.pageState wires step.status, step.reason, and report.contentKind.
+        let imageRow = row("https://comic.example", report(
+            failing: (.l5, .notSupported, "parse"), contentKind: .image
+        ))
+        XCTAssertEqual(
+            imageRow.pageState.steps.first(where: { $0.level == "L5" })?.reason,
+            "当前为图片/漫画内容，纯文本阅读器暂不支持正文文本校验。"
+        )
+        let networkRow = row("https://net.example", report(failing: (.l2, .fail, "network")))
+        XCTAssertEqual(
+            networkRow.pageState.steps.first(where: { $0.level == "L2" })?.reason,
+            "网络请求或连接失败，请检查网络环境或站点连通性后重试。"
+        )
+    }
 }
