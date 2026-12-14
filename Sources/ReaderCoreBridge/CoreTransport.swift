@@ -73,6 +73,26 @@ final class CoreTransport {
         try Self.check(status, "rc_runtime_send")
     }
 
+    func completeHostRequestBytes(requestId: Int64, operationId: Int64, metadata: Data, body: Data) throws {
+        guard let handle else { throw CoreBridgeFailure.closed }
+        let status = metadata.withUnsafeBytes { metadataRaw in
+            let metadataPtr = metadata.isEmpty ? nil : metadataRaw.bindMemory(to: UInt8.self).baseAddress
+            return body.withUnsafeBytes { bodyRaw in
+                let bodyPtr = body.isEmpty ? nil : bodyRaw.bindMemory(to: UInt8.self).baseAddress
+                return rc_runtime_complete_host_request_bytes(
+                    handle,
+                    UInt64(requestId),
+                    UInt64(operationId),
+                    metadataPtr,
+                    metadata.count,
+                    bodyPtr,
+                    body.count
+                )
+            }
+        }
+        try Self.check(status, "rc_runtime_complete_host_request_bytes")
+    }
+
     func cancel(_ id: Int64) throws {
         guard let handle else { throw CoreBridgeFailure.closed }
         try Self.check(rc_runtime_cancel(handle, UInt64(id)), "rc_runtime_cancel")

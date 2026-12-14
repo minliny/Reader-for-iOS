@@ -1,5 +1,43 @@
 import Foundation
 
+public struct CoreRawHttpMetadata: Encodable, Sendable {
+    public let status: Int64
+    public let headers: [String: ReaderM1JSONValue]?
+    public let finalUrl: String?
+    public let charsetHint: String?
+    public let session: M2HostHttpSession?
+    public let redirects: [M2HostHttpRedirect]?
+    public let cookies: [M2HostHttpCookie]?
+
+    public init(
+        status: Int64,
+        headers: [String: ReaderM1JSONValue]? = nil,
+        finalUrl: String? = nil,
+        charsetHint: String? = nil,
+        session: M2HostHttpSession? = nil,
+        redirects: [M2HostHttpRedirect]? = nil,
+        cookies: [M2HostHttpCookie]? = nil
+    ) {
+        self.status = status
+        self.headers = headers
+        self.finalUrl = finalUrl
+        self.charsetHint = charsetHint
+        self.session = session
+        self.redirects = redirects
+        self.cookies = cookies
+    }
+}
+
+public struct CoreRawHttpResponse: Sendable {
+    public let metadata: CoreRawHttpMetadata
+    public let body: Data
+
+    public init(metadata: CoreRawHttpMetadata, body: Data) {
+        self.metadata = metadata
+        self.body = body
+    }
+}
+
 public enum CoreNetworkHostRequest: Sendable {
     case http(M2HostHttpRequest)
     case cookieGet(M2HostCookieGetRequest)
@@ -42,6 +80,8 @@ extension CoreHostReply {
         case .http(let value):
             try ReaderM2.hostCompleteHttpExecute.encode(requestId: requestId,
                                                        params: .init(operationId: operationId, result: value))
+        case .httpBytes:
+            throw CoreBridgeFailure.endpointMismatch
         case .cookieGet(let value):
             try ReaderM2.hostCompleteCookieGet.encode(requestId: requestId,
                                                      params: .init(operationId: operationId, result: value))

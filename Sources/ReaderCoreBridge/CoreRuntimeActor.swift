@@ -1,4 +1,5 @@
 import Foundation
+import ReaderCore
 
 public struct CoreOperationID: Equatable, Hashable, Sendable {
     public let runtimeId: UUID
@@ -43,6 +44,7 @@ public enum CoreHostReply: Sendable {
     case time(HostTimeNowResponse)
     case failure(HostErrorParams)
     case http(M2HostHttpResponse)
+    case httpBytes(CoreRawHttpResponse)
     case cookieGet(M2HostCookieGetResponse)
     case cookieSet(M2HostCookieSetResponse)
     case webView(M2HostWebViewEvaluateJavaScriptResponse)
@@ -352,6 +354,15 @@ public actor CoreRuntimeActor {
             totals.acknowledgementCount += 1
             guard pending[work.owner] != nil, !cancelled.contains(work.owner) else { return false }
             let control = allocateOperationID()
+            if case .httpBytes(let raw) = reply {
+                return respondHttpBytes(
+                    raw,
+                    transport: transport,
+                    control: control,
+                    owner: work.owner,
+                    operationId: operationId
+                )
+            }
             let encoded = try reply.encode(requestId: control.requestId, operationId: operationId)
             // Accepted control commands emit only the original request's
             // terminal. A rejected control can emit its own error receipt.
@@ -362,6 +373,50 @@ public actor CoreRuntimeActor {
             stop(fault: error)
             return false
         }
+    }
+
+    private func respondHttpBytes(
+        _ raw: CoreRawHttpResponse,
+        transport: CoreTransport,
+        control: CoreOperationID,
+        owner: CoreOperationID,
+        operationId: Int64
+    ) -> Bool {
+        do {
+            let metadata = try JSONEncoder().encode(raw.metadata)
+            hostControls[control] = owner
+            do {
+                try transport.completeHostRequestBytes(
+                    requestId: control.requestId,
+                    operationId: operationId,
+                    metadata: metadata,
+                    body: raw.body
+                )
+                return true
+            } catch let CoreBridgeFailure.native(_, status, diagnostic)
+                where isRejectedHttpBytesStatus(status) && pending[owner] != nil {
+                hostControls.removeValue(forKey: control)
+                let failureControl = allocateOperationID()
+                let message = diagnostic.isEmpty ? "Host HTTP response rejected by Core" : diagnostic
+                let failure = CoreHostReply.networkFailure(.init(
+                    operationId: operationId,
+                    error: .init(code: .internal, message: message, retryable: false),
+                    diagnostics: .init(code: .invalidResponse, phase: .response, message: message)
+                ))
+                let encoded = try failure.encode(requestId: failureControl.requestId, operationId: operationId)
+                hostControls[failureControl] = owner
+                try transport.send(encoded)
+                return true
+            }
+        } catch {
+            stop(fault: error)
+            return false
+        }
+    }
+
+    private func isRejectedHttpBytesStatus(_ status: Int32) -> Bool {
+        status == Int32(RC_SEND_INVALID_COMMAND.rawValue) ||
+            status == Int32(RC_SEND_RESOURCE_EXHAUSTED.rawValue)
     }
 
     private func cancelHostWork(owner: CoreOperationID) {

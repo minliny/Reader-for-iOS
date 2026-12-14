@@ -54,7 +54,8 @@ extension SourceManagementCoordinator {
         guard let network else { throw Failure.loginHostUnavailable }
         let head = try await runtime.request(ReaderM2.rulesMutationQuery, .init()).value.head
         let response = try await network.fetch(.init(timeoutMs: 30_000, url: sub.url))
-        guard let remoteJson = response.body, !remoteJson.isEmpty else {
+        guard let status = response.status, (200...299).contains(status),
+              let remoteJson = response.body, !remoteJson.isEmpty else {
             throw Failure.invalidSubscription
         }
         let expectation = M2RuleSubUpdatePreviewExpected(

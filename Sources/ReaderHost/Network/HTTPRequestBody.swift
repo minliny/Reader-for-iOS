@@ -25,8 +25,13 @@ enum HTTPRequestBody {
         }
     }
 
+    private static let budgetErrorMessage = "HTTP request body exceeds the 8 MiB budget"
+
     private static func encodeForm(_ object: [String: ReaderM1JSONValue],
                                    charset: String, limit: Int) throws -> EncodedHTTPBody {
+        guard !object.isEmpty else {
+            throw invalid("HTTP body object must contain fields or files")
+        }
         guard object.keys.allSatisfy({ $0 == "fields" || $0 == "files" }) else {
             throw invalid("HTTP body contains an unknown field")
         }
@@ -34,9 +39,9 @@ enum HTTPRequestBody {
         guard let filesValue = object["files"] else {
             var body = Data()
             for (index, pair) in fields.enumerated() {
-                if index > 0 { body.append(0x26) }
+                if index > 0 { try appendByte(0x26, limit: limit, to: &body) }
                 try appendPercentEncoded(pair.0, charset: charset, limit: limit, to: &body)
-                body.append(0x3d)
+                try appendByte(0x3d, limit: limit, to: &body)
                 try appendPercentEncoded(pair.1, charset: charset, limit: limit, to: &body)
             }
             return EncodedHTTPBody(
@@ -44,20 +49,20 @@ enum HTTPRequestBody {
                 contentType: "application/x-www-form-urlencoded; charset=\(charset)"
             )
         }
-        let files = try multipartFiles(filesValue)
+        let files = try multipartFiles(filesValue, limit: limit)
         let boundary = "ReaderBoundary-\(UUID().uuidString)"
         var body = Data()
         for (name, value) in fields {
             try validateMultipartToken(name)
             try append("--\(boundary)\r\n", limit: limit, to: &body)
             try append("Content-Disposition: form-data; name=\"\(name)\"\r\n\r\n", limit: limit, to: &body)
-            try append(try encodeText(value, charset: charset, limit: limit), limit: limit, to: &body)
+            try append(try encodeBoundedText(value, charset: charset, remaining: limit - body.count), limit: limit, to: &body)
             try append("\r\n", limit: limit, to: &body)
         }
         for file in files {
             try validateMultipartToken(file.fieldName)
             try validateMultipartToken(file.filename)
-            guard !file.contentType.contains("\r"), !file.contentType.contains("\n") else {
+            guard !containsLineBreak(file.contentType) else {
                 throw invalid("HTTP multipart content type is invalid")
             }
             try append("--\(boundary)\r\n", limit: limit, to: &body)
@@ -95,7 +100,7 @@ enum HTTPRequestBody {
         let data: Data
     }
 
-    private static func multipartFiles(_ value: ReaderM1JSONValue) throws -> [File] {
+    private static func multipartFiles(_ value: ReaderM1JSONValue, limit: Int) throws -> [File] {
         guard case .array(let entries) = value else {
             throw invalid("HTTP multipart files must be an array")
         }
@@ -115,15 +120,18 @@ enum HTTPRequestBody {
                     message: "HTTP multipart file bytes must come from Core"
                 )
             }
-            let bytes = try byteArray(object["data"])
+            let bytes = try byteArray(object["data"], limit: limit)
             return File(fieldName: fieldName, filename: filename,
                         contentType: contentType, data: Data(bytes))
         }
     }
 
-    private static func byteArray(_ value: ReaderM1JSONValue?) throws -> [UInt8] {
+    private static func byteArray(_ value: ReaderM1JSONValue?, limit: Int) throws -> [UInt8] {
         guard case .array(let values) = value else {
             throw invalid("HTTP multipart file data must be an array")
+        }
+        guard values.count <= limit else {
+            throw invalid(budgetErrorMessage)
         }
         return try values.map { value in
             let number: Int64
@@ -139,6 +147,17 @@ enum HTTPRequestBody {
         }
     }
 
+    private static func encodeBoundedText(_ text: String, charset: String, remaining: Int) throws -> Data {
+        if text.isEmpty {
+            _ = try encodeText("", charset: charset, limit: max(1, remaining))
+            return Data()
+        }
+        guard remaining > 0 else {
+            throw invalid(budgetErrorMessage)
+        }
+        return try encodeText(text, charset: charset, limit: remaining)
+    }
+
     private static func encodeText(_ text: String, charset: String, limit: Int) throws -> Data {
         do {
             return try CoreFileABI.encodeText(text, charset: charset, maximumBytes: limit)
@@ -152,19 +171,29 @@ enum HTTPRequestBody {
 
     private static func appendPercentEncoded(_ text: String, charset: String,
                                              limit: Int, to body: inout Data) throws {
-        let bytes = try encodeText(text, charset: charset, limit: limit)
+        let bytes = try encodeBoundedText(text, charset: charset, remaining: limit - body.count)
         let hex = Array("0123456789ABCDEF".utf8)
         for byte in bytes {
             if isFormUnreserved(byte) {
-                body.append(byte)
+                try appendByte(byte, limit: limit, to: &body)
             } else if byte == 0x20 {
-                body.append(0x2b)
+                try appendByte(0x2b, limit: limit, to: &body)
             } else {
+                guard 3 <= limit - body.count else {
+                    throw invalid(budgetErrorMessage)
+                }
                 body.append(0x25)
                 body.append(hex[Int(byte >> 4)])
                 body.append(hex[Int(byte & 0x0f)])
             }
         }
+    }
+
+    private static func appendByte(_ byte: UInt8, limit: Int, to body: inout Data) throws {
+        guard 1 <= limit - body.count else {
+            throw invalid(budgetErrorMessage)
+        }
+        body.append(byte)
     }
 
     private static func isFormUnreserved(_ byte: UInt8) -> Bool {
@@ -176,8 +205,12 @@ enum HTTPRequestBody {
         }
     }
 
+    private static func containsLineBreak(_ value: String) -> Bool {
+        value.unicodeScalars.contains { $0 == "\r" || $0 == "\n" }
+    }
+
     private static func validateMultipartToken(_ value: String) throws {
-        guard !value.contains("\r"), !value.contains("\n"), !value.contains("\"") else {
+        guard !containsLineBreak(value), !value.unicodeScalars.contains("\"") else {
             throw invalid("HTTP multipart name is invalid")
         }
     }
@@ -188,7 +221,7 @@ enum HTTPRequestBody {
 
     private static func append(_ data: Data, limit: Int, to body: inout Data) throws {
         guard data.count <= limit - body.count else {
-            throw invalid("HTTP request body exceeds the 8 MiB budget")
+            throw invalid(budgetErrorMessage)
         }
         body.append(data)
     }

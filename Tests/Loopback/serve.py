@@ -15,6 +15,10 @@ import m3
 
 
 MEDIA = bytes(range(256)) * (3 * 4096)
+PNG_1X1 = bytes.fromhex(
+    "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
+    "0000000a49444154789c63000100000500010d0a2db40000000049454e44ae426082"
+)
 TITLE = "受控回环书"
 AUTHOR = "测试作者"
 CHAPTERS = ("第一章", "第二章", "第三章", "第四章")
@@ -40,6 +44,9 @@ class Fixture:
         with self.lock:
             self.counters[path] += 1
             mode = self.modes.get(path, default)
+            if mode == "failOnce":
+                self.modes[path] = "ok"
+                mode = "offline"
             if mode == "hold":
                 gate = self.gates.setdefault(path, Event())
             else:
@@ -174,7 +181,7 @@ class Handler(BaseHTTPRequestHandler):
             fixture.release(target)
         elif path == "/control/configure":
             mode = query.get("mode", [None])[0]
-            if mode not in ("ok", "hold", "offline", "disconnect", "package2", "toc2", "tocRewrite"):
+            if mode not in ("ok", "hold", "offline", "disconnect", "failOnce", "package2", "toc2", "tocRewrite"):
                 self.reply(400, "invalid fixture mode")
                 return
             fixture.configure(target, mode)
@@ -196,6 +203,27 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, "ACK " + encoded.decode("gbk"), X_Reader_Request_Cookie=cookie)
         elif path == "/host/unavailable":
             self.reply(503, "intentional fixture outage")
+        elif path == "/host/unavailable-over-budget":
+            self.stream_over_budget(503, "text/plain; charset=utf-8")
+        elif path == "/host/status-404":
+            self.reply(404, "missing page body")
+        elif path == "/host/empty":
+            self.reply(204, b"")
+        elif path == "/host/gbk-meta":
+            self.reply(200, b"<!doctype html><meta charset=gbk><p>" + "中文".encode("gbk") + b"</p>", "text/html")
+        elif path == "/host/gbk-header":
+            self.reply(200, b"<p>" + "中文".encode("gbk") + b"</p>", 'text/html; charset="GBK"')
+        elif path == "/host/binary-png":
+            self.reply(200, PNG_1X1, "image/png")
+        elif path == "/host/inspect-body":
+            size = int(self.headers.get("Content-Length", "0"))
+            raw = self.rfile.read(min(size, 256 * 1024))
+            self.json({
+                "method": self.command,
+                "contentType": self.headers.get("Content-Type", ""),
+                "contentLength": size,
+                "bodyHex": raw.hex(),
+            })
         elif path == "/host/hold":
             self.reply(200, "released")
         elif path in ("/host/document", "/host/document-hold", "/host/web-hold"):
@@ -208,17 +236,7 @@ class Handler(BaseHTTPRequestHandler):
             forwarded = sum(name in self.headers for name in ("Authorization", "Cookie", "Proxy-Authorization"))
             self.reply(200, str(forwarded))
         elif path == "/host/body-over-budget":
-            # Omit Content-Length to exercise the running budget over many
-            # delegate data callbacks, independent of the early header check.
-            self.send_response(200)
-            self.send_header("Content-Type", "application/octet-stream")
-            self.end_headers()
-            block = b"x" * (64 * 1024)
-            try:
-                for _ in range(129):
-                    self.wfile.write(block)
-            except (BrokenPipeError, ConnectionResetError):
-                pass
+            self.stream_over_budget(200, "application/octet-stream")
         elif path == "/host/cookie":
             headers = {}
             if value := query.get("set", [""])[0]:
@@ -244,6 +262,19 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, MEDIA, "application/octet-stream", Accept_Ranges="bytes")
         else:
             self.reply(404, "unknown Host fixture route")
+
+    def stream_over_budget(self, status, content_type):
+        # Omit Content-Length to exercise the running budget over many
+        # delegate data callbacks, independent of the early header check.
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.end_headers()
+        block = b"x" * (64 * 1024)
+        try:
+            for _ in range(129):
+                self.wfile.write(block)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     def books(self, path, mode, query):
         match = re.fullmatch(r"/books/([a-z0-9]+)/([a-z]+)/(search|detail|toc|chapter/[1-5]|login|rules|import|package/[12])", path)

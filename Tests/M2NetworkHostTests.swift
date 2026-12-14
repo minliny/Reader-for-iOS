@@ -63,19 +63,12 @@ final class M2NetworkHostTests: XCTestCase {
                 XCTAssertEqual(error.m2Value.details?.host?.diagnostics?.code, .invalidResponse)
             }
 
-            do {
-                _ = try await runtime.request(ReaderM2.runtimeHostSmokeHttpExecute,
-                                              .init(params: .init(url: base + "/host/unavailable")))
-                XCTFail("503 must reach the original Core caller as host.error")
-            } catch let error as CoreRequestFailure {
-                XCTAssertEqual(error.m2Value.code, .internal)
-                XCTAssertEqual(error.m2Value.details?.category, "SOURCE_HTTP_FAILED")
-                XCTAssertEqual(error.m2Value.details?.host?.capability, .httpExecute)
-                XCTAssertEqual(error.m2Value.details?.host?.diagnostics?.code, .httpError)
-                XCTAssertEqual(error.m2Value.details?.host?.diagnostics?.phase, .response)
-                XCTAssertEqual(error.m2Value.details?.host?.diagnostics?.details?["status"], .integer(503))
-                XCTAssertEqual(error.m2Value.details?.host?.requestId, error.id.requestId)
-            }
+            let unavailable = try await runtime.request(
+                ReaderM2.runtimeHostSmokeHttpExecute,
+                .init(params: .init(url: base + "/host/unavailable"))
+            )
+            XCTAssertEqual(unavailable.value.status, 503)
+            XCTAssertEqual(unavailable.value.body, "intentional fixture outage")
 
             let cancelled = try await cancelAfterEntry(runtime, path: "/host/hold",
                 rpc: ReaderM2.runtimeHostSmokeHttpExecute, params: .init(params: .init(
@@ -84,7 +77,7 @@ final class M2NetworkHostTests: XCTestCase {
             XCTAssertEqual(cancelled.m2Value.code, .cancelled)
             let after = try await runtime.request(ReaderM1.coreInfo, .init())
             XCTAssertEqual(after.value.sqliteUserVersion, 50)
-            print("M2_HOST_HTTP status=200 gbk=D6D0CEC4 redirect=302/200 crossOriginCredentials=0 streamedBudget=INVALID_RESPONSE hostError=HTTP_ERROR/503 cancelledRequest=\(cancelled.id.requestId) postCancelCoreInfo=50")
+            print("M2_HOST_HTTP status=200 gbk=D6D0CEC4 redirect=302/200 crossOriginCredentials=0 streamedBudget=INVALID_RESPONSE http503=503 cancelledRequest=\(cancelled.id.requestId) postCancelCoreInfo=50")
         }
     }
 

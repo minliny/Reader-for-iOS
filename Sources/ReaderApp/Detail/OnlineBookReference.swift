@@ -119,7 +119,8 @@ struct OnlineBookCover: View {
             guard let network, let url = book.coverURL else { return }
             do {
                 let reply = try await network.fetch(.init(timeoutMs: 5_000, url: url, responseAsset: true))
-                guard !Task.isCancelled, let data = reply.bodyBase64.flatMap({ Data(base64Encoded: $0) }) else { return }
+                guard !Task.isCancelled, (200...299).contains(reply.status ?? 0),
+                      let data = reply.bodyBase64.flatMap({ Data(base64Encoded: $0) }) else { return }
                 image = UIImage(data: data)
             } catch {
                 // The result card and its action remain usable with the cover fallback.

@@ -37,7 +37,11 @@ public final class NetworkAndWebHost: CoreHost {
             try Task.checkCancellation()
             switch request {
             case .http(let params):
-                return .http(try await fetch(params))
+                let exchange = try await performHTTP(params)
+                if URLSessionNetwork.shouldReturnBinaryReceipt(exchange, params: params) {
+                    return .http(URLSessionNetwork.binaryReceipt(exchange, params: params))
+                }
+                return .httpBytes(URLSessionNetwork.rawResponse(exchange, params: params))
             case .cookieGet(let params):
                 return .cookieGet(try await cookies.get(params))
             case .cookieSet(let params):
@@ -59,18 +63,23 @@ public final class NetworkAndWebHost: CoreHost {
     }
 
     public func fetch(_ params: M2HostHttpRequest) async throws -> M2HostHttpResponse {
+        URLSessionNetwork.fetchReceipt(try await performHTTP(params), params: params)
+    }
+
+    private func performHTTP(_ params: M2HostHttpRequest) async throws -> URLSessionNetwork.Response {
         let request = try URLSessionNetwork.request(params)
         let useCookies = params.usePlatformCookieJar ?? (params.session != nil)
         let profile = try useCookies ? cookies.profile(session: params.session?.id, url: request.url) : nil
         try await profile?.pullFromWeb()
-        let exchange = try await URLSessionNetwork.execute(request, params: params, jar: profile?.jar)
+        let exchange = try await URLSessionNetwork.execute(
+            request, params: params, jar: profile?.jar, abortOnErrorStatus: false
+        )
         if let profile {
             for cookie in URLSessionNetwork.cookies(from: exchange.redirects + [exchange.response]) {
                 try await profile.write(cookie)
             }
         }
-        if exchange.response.statusCode >= 400 { throw NetworkHostFailure.status(exchange.response.statusCode) }
-        return URLSessionNetwork.receipt(exchange, params: params)
+        return exchange
     }
 
     public func beginLogin(sourceId: String, url: URL, timeout: Duration = .seconds(60)) async throws -> SourceLoginSession {

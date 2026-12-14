@@ -268,6 +268,9 @@ struct SourceImportScreen: View {
                 case .url:
                     guard let url, let network = coordinator.network else { throw SourceManagementCoordinator.Failure.loginHostUnavailable }
                     let result = try await network.fetch(.init(timeoutMs: 30_000, url: url.absoluteString))
+                    guard let status = result.status, (200...299).contains(status) else {
+                        throw SourceDocumentFile.Failure.invalidContent
+                    }
                     if let body = result.body {
                         data = Data(body.utf8)
                     } else if let encoded = result.bodyBase64,

@@ -35,7 +35,8 @@ enum URLSessionNetwork {
     }
 
     static func execute(_ request: URLRequest, params: M2HostHttpRequest,
-                        jar: HTTPCookieStorage?, bodyLimit: Int = httpBodyLimit) async throws -> Response {
+                        jar: HTTPCookieStorage?, bodyLimit: Int = httpBodyLimit,
+                        abortOnErrorStatus: Bool = true) async throws -> Response {
         let timeout = request.timeoutInterval
         let attempts = min(8, max(1, params.retry?.maxAttempts ?? 1))
         let start = ContinuousClock.now
@@ -47,7 +48,8 @@ enum URLSessionNetwork {
             }
             do {
                 let result = try await read(request, timeout: remaining, jar: jar, followRedirects: params.followRedirects ?? true,
-                                            maxRedirects: params.maxRedirects ?? 10, bodyLimit: bodyLimit)
+                                            maxRedirects: params.maxRedirects ?? 10, bodyLimit: bodyLimit,
+                                            abortOnErrorStatus: abortOnErrorStatus)
                 if attempt == attempts || !NetworkHostFailure.status(result.response.statusCode).retryable {
                     return result
                 }
@@ -62,9 +64,10 @@ enum URLSessionNetwork {
     }
 
     private static func read(_ request: URLRequest, timeout: TimeInterval, jar: HTTPCookieStorage?,
-                             followRedirects: Bool, maxRedirects: Int64, bodyLimit: Int) async throws -> Response {
+                             followRedirects: Bool, maxRedirects: Int64, bodyLimit: Int,
+                             abortOnErrorStatus: Bool) async throws -> Response {
         let policy = HostRedirectPolicy(follow: followRedirects, max: maxRedirects)
-        let collector = HostResponseCollector(limit: bodyLimit, redirects: policy)
+        let collector = HostResponseCollector(limit: bodyLimit, redirects: policy, abortOnErrorStatus: abortOnErrorStatus)
         let transport = session(timeout: timeout, jar: jar, delegate: collector)
         defer { transport.invalidateAndCancel() }
         let (data, response) = try await collector.read(request, session: transport)
@@ -84,20 +87,86 @@ enum URLSessionNetwork {
         return URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
     }
 
-    static func receipt(_ payload: Response, params: M2HostHttpRequest) -> M2HostHttpResponse {
-        let response = payload.response
-        let encodingName = response.textEncodingName ?? params.charset
-        let decoded = decode(payload.data, charset: encodingName)
-        let cookies = cookies(from: [response]).map {
-            M2HostHttpCookie(name: $0.name, value: $0.value, domain: $0.domain, path: $0.path,
-                             expiresAt: $0.expiresDate?.ISO8601Format(), httpOnly: $0.isHTTPOnly,
-                             secure: $0.isSecure, sameSite: $0.sameSitePolicy?.rawValue)
+    static func shouldReturnBinaryReceipt(_ payload: Response, params: M2HostHttpRequest) -> Bool {
+        params.responseAsset == true || (!payload.data.isEmpty && isBinaryContentType(contentType(from: payload.response)))
+    }
+
+    static func contentType(from response: HTTPURLResponse) -> String? {
+        response.value(forHTTPHeaderField: "Content-Type")
+    }
+
+    static func isBinaryContentType(_ contentType: String?) -> Bool {
+        guard let contentType else { return false }
+        let rawMediaType = contentType.split(separator: ";", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
+        let mediaType = rawMediaType.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if mediaType.hasPrefix("image/") || mediaType.hasPrefix("audio/") ||
+            mediaType.hasPrefix("video/") || mediaType.hasPrefix("font/") {
+            return true
         }
+        return mediaType == "application/octet-stream" || mediaType == "application/pdf" ||
+            mediaType == "application/zip" || mediaType == "application/gzip"
+    }
+
+    static func rawResponse(_ payload: Response, params: M2HostHttpRequest) -> CoreRawHttpResponse {
+        CoreRawHttpResponse(metadata: responseMetadata(payload, params: params), body: payload.data)
+    }
+
+    static func binaryReceipt(_ payload: Response, params: M2HostHttpRequest) -> M2HostHttpResponse {
+        let metadata = responseMetadata(payload, params: params)
         return .init(
-            body: decoded ?? "", status: Int64(response.statusCode), headers: headers(response),
-            finalUrl: response.url?.absoluteString, charsetHint: encodingName,
-            bodyBase64: decoded == nil || params.responseAsset == true ? payload.data.base64EncodedString() : nil,
-            session: params.session, redirects: payload.redirectReceipts, cookies: cookies
+            body: "",
+            status: metadata.status,
+            headers: metadata.headers,
+            finalUrl: metadata.finalUrl,
+            charsetHint: metadata.charsetHint,
+            bodyBase64: payload.data.isEmpty ? nil : payload.data.base64EncodedString(),
+            session: metadata.session,
+            redirects: metadata.redirects,
+            cookies: metadata.cookies
+        )
+    }
+
+    static func fetchReceipt(_ payload: Response, params: M2HostHttpRequest) -> M2HostHttpResponse {
+        if shouldReturnBinaryReceipt(payload, params: params) {
+            return binaryReceipt(payload, params: params)
+        }
+        return receipt(payload, params: params)
+    }
+
+    static func receipt(_ payload: Response, params: M2HostHttpRequest) -> M2HostHttpResponse {
+        let metadata = responseMetadata(payload, params: params)
+        let decoded = decode(payload.data, charset: metadata.charsetHint)
+        let bodyBase64 = decoded == nil && !payload.data.isEmpty
+            ? payload.data.base64EncodedString()
+            : nil
+        return .init(
+            body: decoded ?? "", status: metadata.status, headers: metadata.headers,
+            finalUrl: metadata.finalUrl, charsetHint: metadata.charsetHint,
+            bodyBase64: bodyBase64,
+            session: metadata.session, redirects: metadata.redirects, cookies: metadata.cookies
+        )
+    }
+
+    private static func responseMetadata(_ payload: Response, params: M2HostHttpRequest) -> CoreRawHttpMetadata {
+        let response = payload.response
+        let rawCharset = response.textEncodingName ?? params.charset
+        let trimmedCharset = rawCharset?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let charsetHint = (trimmedCharset?.isEmpty ?? true) ? nil : trimmedCharset
+        let cookieReceipts = cookies(from: [response]).map {
+            M2HostHttpCookie(
+                name: $0.name, value: $0.value, domain: $0.domain, path: $0.path,
+                expiresAt: $0.expiresDate?.ISO8601Format(), httpOnly: $0.isHTTPOnly,
+                secure: $0.isSecure, sameSite: $0.sameSitePolicy?.rawValue
+            )
+        }
+        return CoreRawHttpMetadata(
+            status: Int64(response.statusCode),
+            headers: headers(response),
+            finalUrl: response.url?.absoluteString,
+            charsetHint: charsetHint,
+            session: params.session,
+            redirects: payload.redirectReceipts,
+            cookies: cookieReceipts
         )
     }
 

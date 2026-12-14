@@ -17,10 +17,12 @@ final class HostResponseCollector: NSObject, URLSessionDataDelegate {
     private let state = OSAllocatedUnfairLock(initialState: State())
     private let limit: Int
     private let redirects: HostRedirectPolicy
+    private let abortOnErrorStatus: Bool
 
-    init(limit: Int, redirects: HostRedirectPolicy) {
+    init(limit: Int, redirects: HostRedirectPolicy, abortOnErrorStatus: Bool = true) {
         self.limit = limit
         self.redirects = redirects
+        self.abortOnErrorStatus = abortOnErrorStatus
     }
 
     func read(_ request: URLRequest, session: URLSession) async throws -> (Data, HTTPURLResponse) {
@@ -68,7 +70,7 @@ final class HostResponseCollector: NSObject, URLSessionDataDelegate {
             completionHandler(.cancel)
             return
         }
-        if response.statusCode >= 400 {
+        if abortOnErrorStatus, response.statusCode >= 400 {
             // The caller maps the HTTP status from headers. Error bodies do
             // not consume the cap or delay the original terminal.
             finish(.success((Data(), response)))
