@@ -15,7 +15,11 @@ struct SourceReportRow: Identifiable {
     var filter: SourceReportFilter {
         if stale { return .notExecuted }
         if error != nil || report?.steps.contains(where: { $0.status == .fail }) == true { return .failed }
-        if report?.steps.contains(where: { $0.requested && ($0.status == .blocked || $0.status == .cancelled) }) == true {
+        // A requested step that was not verifiable (blocked, cancelled, or a content kind the
+        // text reader does not support) keeps the row out of `.passed`, matching Android.
+        if report?.steps.contains(where: { step in
+            step.requested && (step.status == .blocked || step.status == .cancelled || step.status == .notSupported)
+        }) == true {
             return .notExecuted
         }
         if report?.steps.contains(where: { $0.status == .pass }) == true { return .passed }
@@ -114,7 +118,11 @@ extension SourceReportRow {
                     tone: status.pageTone,
                     executed: statuses[level]?.executed ?? false,
                     durationMillis: statuses[level]?.durationMs,
-                    reason: statuses[level]?.reason.map(\.userFacingSourceDiagnostic)
+                    reason: userFacingSourceDiagnostic(
+                        status: status,
+                        reason: statuses[level]?.reason,
+                        contentKind: report?.contentKind
+                    )
                 )
             }
         )
@@ -274,16 +282,32 @@ private extension M2SourceCheckReportStepsItemStatus {
     }
 }
 
-private extension String {
-    var userFacingSourceDiagnostic: String {
-        switch self {
-        case "SOURCE_DISABLED": "书源已停用"
-        case "HTTP_ERROR": "服务响应失败"
-        case "TIMEOUT": "请求超时"
-        case "CAPABILITY_UNAVAILABLE": "所需平台能力不可用"
-        case "LOGIN_REQUIRED": "需要登录后重新检测"
-        case "no_search_results": "没有找到匹配结果"
-        default: "可检查当前层级规则后重新检测。"
+internal func userFacingSourceDiagnostic(
+    status: M2SourceCheckReportStepsItemStatus,
+    reason: String?,
+    contentKind: M2SourceCheckReportContentKind?
+) -> String? {
+    if status == .notSupported {
+        return switch contentKind {
+        case .image: "当前为图片/漫画内容，纯文本阅读器暂不支持正文文本校验。"
+        case .urlOnly: "当前仅返回外部链接，纯文本阅读器暂不支持正文文本校验。"
+        case .audio: "当前为有声/音频内容，纯文本阅读器暂不支持正文文本校验。"
+        default: "该书源内容类型当前不支持纯文本校验。"
         }
+    }
+    guard let reason else { return nil }
+    return switch reason {
+    case "network": "网络请求或连接失败，请检查网络环境或站点连通性后重试。"
+    case "login": "书源需要登录验证，请先登录账号后再重新检测。"
+    case "storage": "本地书源数据读取异常，请确认书源已保存后重试。"
+    case "request": "请求构造失败，请检查搜索或请求规则配置。"
+    case "parse": "规则解析失败，未提取到预期内容，请检查当前层级规则。"
+    case "SOURCE_DISABLED": "书源已停用"
+    case "HTTP_ERROR": "服务响应失败"
+    case "TIMEOUT": "请求超时"
+    case "CAPABILITY_UNAVAILABLE": "所需平台能力不可用"
+    case "LOGIN_REQUIRED": "需要登录后重新检测"
+    case "no_search_results": "没有找到匹配结果"
+    default: "可检查当前层级规则后重新检测。"
     }
 }
