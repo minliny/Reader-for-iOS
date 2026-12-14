@@ -107,6 +107,10 @@ final class Wave2GoldenTests: XCTestCase {
         for index in group {
             let scene = manifest.scenes[index]
             if scene.verification?.hasPrefix("NOT_RUN") == true {
+                if !mode {
+                    XCTFail("\(milestone.label)_GOLDEN unverified NOT_RUN scene \(scene.id): \(scene.verification ?? "")")
+                    continue
+                }
                 print("\(milestone.label)_GOLDEN not-run \(scene.id) \(scene.verification ?? "")")
                 continue
             }

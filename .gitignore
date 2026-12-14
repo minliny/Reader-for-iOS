@@ -2,3 +2,4 @@
 DerivedData/
 *.xcresult/
 *.xcodeproj/
+.worktrees/

@@ -83,8 +83,8 @@ final class M2NetworkHostTests: XCTestCase {
                 )))
             XCTAssertEqual(cancelled.m2Value.code, .cancelled)
             let after = try await runtime.request(ReaderM1.coreInfo, .init())
-            XCTAssertEqual(after.value.sqliteUserVersion, 47)
-            print("M2_HOST_HTTP status=200 gbk=D6D0CEC4 redirect=302/200 crossOriginCredentials=0 streamedBudget=INVALID_RESPONSE hostError=HTTP_ERROR/503 cancelledRequest=\(cancelled.id.requestId) postCancelCoreInfo=47")
+            XCTAssertEqual(after.value.sqliteUserVersion, 50)
+            print("M2_HOST_HTTP status=200 gbk=D6D0CEC4 redirect=302/200 crossOriginCredentials=0 streamedBudget=INVALID_RESPONSE hostError=HTTP_ERROR/503 cancelledRequest=\(cancelled.id.requestId) postCancelCoreInfo=50")
         }
     }
 
