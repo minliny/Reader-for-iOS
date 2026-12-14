@@ -37,7 +37,11 @@ final class M3ProductUITests: XCTestCase {
         assertValue(artwork, contains: failedID)
         assertValue(artwork, contains: "16 个切片")
         attach("M3 超长图分片绘制")
+        assertSelected("m3-manga-vertical", true)
+        assertSelected("m3-manga-horizontal", false)
         tap("m3-manga-horizontal")
+        assertSelected("m3-manga-horizontal", true)
+        assertSelected("m3-manga-vertical", false)
         assertValue(element("m3-manga-page"), contains: "2/3")
         tap("m3-manga-directory")
         tap("directory-chapter-1")
@@ -77,6 +81,12 @@ final class M3ProductUITests: XCTestCase {
         tap("m2-detail-read")
         assertValue(element("m3-manga-page"), contains: "2/3")
         assertValue(wait("m3-manga-page-art"), contains: failedID)
+        assertSelected("m3-manga-horizontal", true)
+        assertSelected("m3-manga-vertical", false)
+        tap("m3-manga-vertical")
+        assertSelected("m3-manga-vertical", true)
+        assertSelected("m3-manga-horizontal", false)
+        assertValue(element("m3-manga-page"), contains: "2/3")
         attach("M3 独立进程冷启恢复")
         print("M3_UI_MANGA preview=true retryInPlace=true logicalPage=2 tiles=16 direction=true chapters=2 download=true coldSamePage=true")
         tap("m3-manga-switch")
@@ -171,6 +181,17 @@ final class M3ProductUITests: XCTestCase {
         let matches = NSPredicate(format: "exists == true AND %K CONTAINS %@", property, expected)
         let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: matches, object: view)], timeout: timeout)
         if result != .completed { print("M3_UI_MISSING \(property) \(expected)\n\(app.debugDescription)") }
+        XCTAssertEqual(result, .completed, file: file, line: line)
+    }
+
+    private func assertSelected(_ identifier: String, _ selected: Bool, timeout: TimeInterval = 15,
+                                file: StaticString = #filePath, line: UInt = #line) {
+        let view = element(identifier)
+        let matches = NSPredicate(format: "exists == true AND isSelected == %@", NSNumber(value: selected))
+        let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: matches, object: view)], timeout: timeout)
+        if result != .completed {
+            print("M3_UI_UNEXPECTED_SELECTION \(identifier) expected=\(selected)\n\(app.debugDescription)")
+        }
         XCTAssertEqual(result, .completed, file: file, line: line)
     }
 

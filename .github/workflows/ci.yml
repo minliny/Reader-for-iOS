@@ -1,0 +1,84 @@
+name: iOS Static & Script CI
+
+on:
+  pull_request:
+    branches: ['main']
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: ['main']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static-and-script-checks:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || (github.event_name == 'push' && !github.event.deleted)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Check architecture boundaries and line budgets
+        run: python3 Scripts/check-architecture.py
+
+      - name: Lint shell scripts with shellcheck
+        run: shellcheck -x Scripts/*.sh
+
+      - name: Compile Python scripts and run test-goldens identity guard tests
+        run: |
+          python3 -m py_compile Scripts/*.py Tests/Loopback/*.py
+          python3 -m unittest -v Scripts/test_goldens_guard.py
+
+      - name: Verify self-contained pinned receipts and golden PNG digests
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          root = Path(".")
+          pins = json.loads((root / "Scripts/pins.json").read_text(encoding="utf-8"))
+          receipt = json.loads((root / "Scripts/input-receipt.json").read_text(encoding="utf-8"))
+          assert receipt.get("pins") == pins, "Scripts/input-receipt.json pins diverge from Scripts/pins.json"
+          for rel, meta in receipt["files"].items():
+              path = root / rel
+              assert path.is_file(), f"Missing receipt file: {rel}"
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              assert digest == meta["sha256"], f"SHA-256 mismatch for {rel}"
+
+          manifest = json.loads((root / "Tests/Goldens/Baselines/manifest.json").read_text(encoding="utf-8"))
+          for scene in manifest["scenes"]:
+              if scene.get("verification", "").startswith("NOT_RUN"):
+                  continue
+              png = root / "Tests/Goldens/Baselines" / f"{scene['id']}.png"
+              assert png.is_file(), f"Missing baseline PNG: {png}"
+              digest = hashlib.sha256(png.read_bytes()).hexdigest()
+              assert digest == scene.get("pngSHA256"), f"Baseline PNG SHA-256 mismatch: {scene['id']}"
+          print(f"Verified {len(receipt['files'])} receipt files and {len(manifest['scenes'])} golden baseline scenes")
+          PY
+
+      - name: Lint GitHub Actions workflows with actionlint
+        run: |
+          set -euo pipefail
+          temp=$(mktemp -d "$RUNNER_TEMP/actionlint.XXXXXX")
+          trap 'rm -rf "$temp"' EXIT
+          archive="$temp/actionlint_1.7.7_linux_amd64.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 -o "$archive" \
+            "https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz"
+          printf '%s  %s\n' \
+            023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757 "$archive" \
+            | sha256sum --check --strict -
+          tar -xzf "$archive" -C "$temp" actionlint
+          "$temp/actionlint" -color
+
+      - name: Evidence boundary
+        if: always()
+        run: |
+          echo 'Self-contained static, architecture, receipt-digest, shellcheck, actionlint, and test-goldens identity-guard checks ran on ubuntu-24.04. Cross-repo sync-inputs, ReaderCore XCFramework build, Xcode simulator build/XCTest/UITest, and physical device acceptance remain NOT_RUN.' >> "$GITHUB_STEP_SUMMARY"

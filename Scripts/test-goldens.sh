@@ -1,24 +1,66 @@
 #!/usr/bin/env bash
 # All rendering and baseline output belongs to the isolated hosted XCTest app.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+script_dir="$(cd "$(dirname "$0")" && pwd)"
+cd "$script_dir/.."
+# shellcheck source=Scripts/simulator-common.sh
+source "$script_dir/simulator-common.sh"
+
 mode="${1:?usage: test-goldens.sh record|record-m2|record-m3|verify|verify-m1|verify-m2|verify-m3 <simulator UDID> <DerivedData> <evidence>}"
 device="${2:?dedicated simulator required}"
 derived="${3:?prepared build-for-testing DerivedData required}"
 evidence="${4:?distinct evidence directory required}"
 selector=-only-testing:ReaderAppTests/Wave2GoldenTests
 record_flag=""
+expected_tests=()
 case "$mode" in
-  record)         selector="$selector/testM1Goldens"; record_flag=READER_RECORD_GOLDENS; milestone=M1 ;;
-  record-m2)      selector="$selector/testM2Goldens"; record_flag=READER_RECORD_M2_GOLDENS; milestone=M2 ;;
-  record-m3)      selector="$selector/testM3Goldens"; record_flag=READER_RECORD_M3_GOLDENS; milestone=M3 ;;
-  verify-m3)      selector="$selector/testM3Goldens" ;;
-  verify-m1)      selector="$selector/testM1Goldens" ;;
-  verify-m2)      selector="$selector/testM2Goldens" ;;
-  verify) ;;
+  record)
+    selector="$selector/testM1Goldens"
+    record_flag=READER_RECORD_GOLDENS
+    milestone=M1
+    expected_tests=(ReaderAppTests/Wave2GoldenTests/testM1Goldens)
+    ;;
+  record-m2)
+    selector="$selector/testM2Goldens"
+    record_flag=READER_RECORD_M2_GOLDENS
+    milestone=M2
+    expected_tests=(ReaderAppTests/Wave2GoldenTests/testM2Goldens)
+    ;;
+  record-m3)
+    selector="$selector/testM3Goldens"
+    record_flag=READER_RECORD_M3_GOLDENS
+    milestone=M3
+    expected_tests=(ReaderAppTests/Wave2GoldenTests/testM3Goldens)
+    ;;
+  verify-m1)
+    selector="$selector/testM1Goldens"
+    expected_tests=(ReaderAppTests/Wave2GoldenTests/testM1Goldens)
+    ;;
+  verify-m2)
+    selector="$selector/testM2Goldens"
+    expected_tests=(ReaderAppTests/Wave2GoldenTests/testM2Goldens)
+    ;;
+  verify-m3)
+    selector="$selector/testM3Goldens"
+    expected_tests=(ReaderAppTests/Wave2GoldenTests/testM3Goldens)
+    ;;
+  verify)
+    expected_tests=(
+      ReaderAppTests/Wave2GoldenTests/testM1Goldens
+      ReaderAppTests/Wave2GoldenTests/testM2Goldens
+      ReaderAppTests/Wave2GoldenTests/testM3Goldens
+    )
+    ;;
   *) exit 2 ;;
 esac
 mkdir -p "$evidence"
+result="$evidence/goldens-$mode.xcresult"
+require_new_result "$result"
+if [[ -n "$record_flag" && ( -e "$evidence/recorded" || -L "$evidence/recorded" ) ]]; then
+  echo "Refusing to reuse existing golden recording directory: $evidence/recorded" >&2
+  exit 1
+fi
+verify_reuse_artifacts "$device" "$derived" 0
 shopt -s nullglob
 runs=("$derived"/Build/Products/*.xctestrun)
 [[ ${#runs[@]} -eq 1 ]]
@@ -48,8 +90,9 @@ fi
 
 xcodebuild -xctestrun "$run" -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO \
   -test-timeouts-enabled YES -default-test-execution-time-allowance 90 -collect-test-diagnostics never \
-  -resultBundlePath "$evidence/goldens-$mode.xcresult" \
+  -resultBundlePath "$result" \
   "$selector" test-without-building
+verify_xcresult "$device" "$result" "${expected_tests[@]}"
 
 if [[ -n "$record_flag" ]]; then
   container="$(xcrun simctl get_app_container "$device" io.reader.minliny data)"
