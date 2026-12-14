@@ -15,7 +15,11 @@ struct SourceReportRow: Identifiable {
     var filter: SourceReportFilter {
         if stale { return .notExecuted }
         if error != nil || report?.steps.contains(where: { $0.status == .fail }) == true { return .failed }
-        if report?.steps.contains(where: { $0.requested && ($0.status == .blocked || $0.status == .cancelled) }) == true {
+        // A requested step that was not verifiable (blocked, cancelled, or a content kind the
+        // text reader does not support) keeps the row out of `.passed`, matching Android.
+        if report?.steps.contains(where: {
+            $0.requested && ($0.status == .blocked || $0.status == .cancelled || $0.status == .notSupported)
+        } == true) {
             return .notExecuted
         }
         if report?.steps.contains(where: { $0.status == .pass }) == true { return .passed }
