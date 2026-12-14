@@ -125,7 +125,7 @@ public actor CoreRuntimeActor {
     }
 
     public nonisolated let runtimeId = UUID()
-    private var transport: CoreTransport?
+    private var transport: (any CoreRuntimeTransport)?
     private let host: any CoreHost
     private var consumer: Task<Void, Never>?
     private var followingRequestId: Int64 = 1
@@ -139,11 +139,21 @@ public actor CoreRuntimeActor {
     private var closeWaiters: [CheckedContinuation<Void, Never>] = []
     private var finalFault: (any Error)?
 
-    private init(host: any CoreHost) { self.host = host }
+    private init(host: any CoreHost) {
+        self.host = host
+    }
 
     public static func open(config: ReaderRuntimeConfig, host: any CoreHost) async throws -> CoreRuntimeActor {
+        try await open(config: config, host: host) { try CoreTransport(config: $0, sink: $1) }
+    }
+
+    static func open(
+        config: ReaderRuntimeConfig,
+        host: any CoreHost,
+        makeTransport: @Sendable (ReaderRuntimeConfig, CallbackSink) throws -> any CoreRuntimeTransport
+    ) async throws -> CoreRuntimeActor {
         let runtime = CoreRuntimeActor(host: host)
-        try await runtime.start(config)
+        try await runtime.start(config, makeTransport: makeTransport)
         do {
             let advertised = host.capabilities
             let applied = try await runtime.request(
@@ -161,9 +171,12 @@ public actor CoreRuntimeActor {
         }
     }
 
-    private func start(_ config: ReaderRuntimeConfig) throws {
+    private func start(
+        _ config: ReaderRuntimeConfig,
+        makeTransport: @Sendable (ReaderRuntimeConfig, CallbackSink) throws -> any CoreRuntimeTransport
+    ) throws {
         let stream = AsyncStream<Data>.makeStream(bufferingPolicy: .unbounded)
-        transport = try CoreTransport(config: config, sink: CallbackSink(stream.continuation))
+        transport = try makeTransport(config, CallbackSink(stream.continuation))
         consumer = Task.detached { [weak self] in
             for await bytes in stream.stream {
                 guard let self else { break }
@@ -217,11 +230,7 @@ public actor CoreRuntimeActor {
     public func cancel(_ id: CoreOperationID) throws {
         guard id.runtimeId == runtimeId, id.requestId > 0 else { throw CoreBridgeFailure.endpointMismatch }
         guard let transport else { throw CoreBridgeFailure.closed }
-        try transport.cancel(id.requestId)
-        if pending[id] != nil {
-            cancelled.insert(id)
-            cancelHostWork(owner: id)
-        }
+        try cancelLiveOperation(id, transport: transport)
     }
 
     public func deliveries() -> CoreDeliveryTotals { totals }
@@ -375,9 +384,14 @@ public actor CoreRuntimeActor {
         }
     }
 
+    private enum HttpBytesRejectionKind {
+        case busy
+        case invalid
+    }
+
     private func respondHttpBytes(
         _ raw: CoreRawHttpResponse,
-        transport: CoreTransport,
+        transport: any CoreRuntimeTransport,
         control: CoreOperationID,
         owner: CoreOperationID,
         operationId: Int64
@@ -393,20 +407,36 @@ public actor CoreRuntimeActor {
                     body: raw.body
                 )
                 return true
-            } catch let CoreBridgeFailure.native(_, status, diagnostic)
-                where isRejectedHttpBytesStatus(status) && pending[owner] != nil {
-                hostControls.removeValue(forKey: control)
-                let failureControl = allocateOperationID()
-                let message = diagnostic.isEmpty ? "Host HTTP response rejected by Core" : diagnostic
-                let failure = CoreHostReply.networkFailure(.init(
-                    operationId: operationId,
-                    error: .init(code: .internal, message: message, retryable: false),
-                    diagnostics: .init(code: .invalidResponse, phase: .response, message: message)
-                ))
-                let encoded = try failure.encode(requestId: failureControl.requestId, operationId: operationId)
-                hostControls[failureControl] = owner
-                try transport.send(encoded)
-                return true
+            } catch let failure as CoreBridgeFailure {
+                guard case .native(_, let status, let diagnostic) = failure else {
+                    throw failure
+                }
+                switch CoreSendRejectionStatus(rawStatus: status) {
+                case .protocolError?:
+                    hostControls.removeValue(forKey: control)
+                    try cancelLiveOperation(owner, transport: transport)
+                    return false
+                case .busy?:
+                    return try sendRejectedHttpBytesFailure(
+                        kind: .busy,
+                        transport: transport,
+                        control: control,
+                        owner: owner,
+                        operationId: operationId,
+                        diagnostic: diagnostic
+                    )
+                case .invalidCommand?, .resourceExhausted?:
+                    return try sendRejectedHttpBytesFailure(
+                        kind: .invalid,
+                        transport: transport,
+                        control: control,
+                        owner: owner,
+                        operationId: operationId,
+                        diagnostic: diagnostic
+                    )
+                case nil:
+                    throw failure
+                }
             }
         } catch {
             stop(fault: error)
@@ -414,9 +444,63 @@ public actor CoreRuntimeActor {
         }
     }
 
-    private func isRejectedHttpBytesStatus(_ status: Int32) -> Bool {
-        status == Int32(RC_SEND_INVALID_COMMAND.rawValue) ||
-            status == Int32(RC_SEND_RESOURCE_EXHAUSTED.rawValue)
+    private func sendRejectedHttpBytesFailure(
+        kind: HttpBytesRejectionKind,
+        transport: any CoreRuntimeTransport,
+        control: CoreOperationID,
+        owner: CoreOperationID,
+        operationId: Int64,
+        diagnostic: String
+    ) throws -> Bool {
+        hostControls.removeValue(forKey: control)
+        let failureControl = allocateOperationID()
+        let message = diagnostic.isEmpty ? "Host HTTP response rejected by Core" : diagnostic
+        let failureReply = Self.rejectedHttpBytesFailure(
+            kind: kind,
+            operationId: operationId,
+            message: message
+        )
+        let encoded = try failureReply.encode(requestId: failureControl.requestId, operationId: operationId)
+        hostControls[failureControl] = owner
+        do {
+            try transport.send(encoded)
+            return true
+        } catch {
+            hostControls.removeValue(forKey: failureControl)
+            try cancelLiveOperation(owner, transport: transport)
+            return false
+        }
+    }
+
+    private func cancelLiveOperation(_ owner: CoreOperationID, transport: any CoreRuntimeTransport) throws {
+        try transport.cancel(owner.requestId)
+        if pending[owner] != nil {
+            cancelled.insert(owner)
+            cancelHostWork(owner: owner)
+        }
+    }
+
+    private static func rejectedHttpBytesFailure(
+        kind: HttpBytesRejectionKind,
+        operationId: Int64,
+        message: String
+    ) -> CoreHostReply {
+        switch kind {
+        case .busy:
+            let category = "HOST_HTTP_RESPONSE_BUSY"
+            return .networkFailure(.init(
+                operationId: operationId,
+                error: .init(code: .busy, message: message, retryable: true, details: ["category": .string(category)]),
+                diagnostics: .init(code: .internal, phase: .runtime, message: message, details: ["category": .string(category)])
+            ))
+        case .invalid:
+            let category = "HOST_HTTP_RESPONSE_INVALID"
+            return .networkFailure(.init(
+                operationId: operationId,
+                error: .init(code: .internal, message: message, retryable: false, details: ["category": .string(category)]),
+                diagnostics: .init(code: .invalidResponse, phase: .response, message: message, details: ["category": .string(category)])
+            ))
+        }
     }
 
     private func cancelHostWork(owner: CoreOperationID) {

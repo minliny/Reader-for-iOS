@@ -311,6 +311,11 @@ case "$mode" in
         -only-testing:ReaderAppTests/Wave3AHttpClientTests/testEmpty200And204BinaryAssetsViaCoreAndNetworkFetch
         -only-testing:ReaderAppTests/Wave3ASourceImportTests/testSourceImportURLAndSubscriptionCrossMatrix
         -only-testing:ReaderAppTests/Wave3ASourceImportTests/testNetworkFetchRejectsNon2xxAndPreservesCoverBinaryAsset
+        -only-testing:ReaderAppTests/CoreRuntimeActorRejectionTests/testBusyRejectionEmitsRetryableBusyAndPreservesRuntime
+        -only-testing:ReaderAppTests/CoreRuntimeActorRejectionTests/testInvalidCommandAndResourceExhaustedSettleViaHostErrorAndPreserveRuntime
+        -only-testing:ReaderAppTests/CoreRuntimeActorRejectionTests/testSecondaryHostErrorSendFailureCancelsOperationAndPreservesRuntime
+        -only-testing:ReaderAppTests/CoreRuntimeActorRejectionTests/testAlreadyCancelledRequestDropsLateHttpReplyWithoutCallingCompleteBytes
+        -only-testing:ReaderAppTests/CoreRuntimeActorRejectionTests/testProtocolErrorWhenUncancelledCancelsOperationWithoutTearingDownOtherRequests
       )
     elif [[ "$mode" == m2edit ]]; then
       tests=(-only-testing:ReaderAppTests/M2BusinessJourneyTests/test05ConditionalSourceEditConflictsAndPreservesRules)

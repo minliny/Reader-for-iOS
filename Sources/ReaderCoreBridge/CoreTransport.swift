@@ -9,6 +9,43 @@ public enum CoreBridgeFailure: Error, Sendable {
     case endpointMismatch
 }
 
+/// Recoverable or protocol-level send rejections returned by `rc_runtime_send_status_t`.
+/// `init?(rawStatus:)` returns `nil` for `RC_SEND_OK` and fatal/null/panic statuses.
+enum CoreSendRejectionStatus: CaseIterable, Equatable, Sendable {
+    case invalidCommand
+    case protocolError
+    case busy
+    case resourceExhausted
+
+    private var cStatus: rc_runtime_send_status_t {
+        switch self {
+        case .invalidCommand: RC_SEND_INVALID_COMMAND
+        case .protocolError: RC_SEND_PROTOCOL_ERROR
+        case .busy: RC_SEND_BUSY
+        case .resourceExhausted: RC_SEND_RESOURCE_EXHAUSTED
+        }
+    }
+
+    var rawStatus: Int32 { Int32(cStatus.rawValue) }
+
+    init?(rawStatus: Int32) {
+        guard let matched = Self.allCases.first(where: { $0.rawStatus == rawStatus }) else {
+            return nil
+        }
+        self = matched
+    }
+}
+
+protocol CoreRuntimeTransport: AnyObject {
+    func send(_ bytes: Data) throws
+    func completeHostRequestBytes(requestId: Int64, operationId: Int64, metadata: Data, body: Data) throws
+    func cancel(_ id: Int64) throws
+    func acknowledge(_ id: Int64) throws
+    func performMangaAsset(_ action: CoreMangaAssets.Action,
+                           for request: M3MangaResourceTransferHostRequest) throws -> CoreMangaAssets.Result
+    func destroy()
+}
+
 final class CallbackSink: Sendable {
     private let continuation: AsyncStream<Data>.Continuation
 
@@ -36,7 +73,7 @@ private let coreEventCallback: @convention(c) (
 
 /// Borrowed only by the runtime actor. The raw callback context stays valid
 /// across native destruction, including a callback already in progress.
-final class CoreTransport {
+final class CoreTransport: CoreRuntimeTransport {
     private(set) var handle: OpaquePointer?
     private let sink: CallbackSink
 
