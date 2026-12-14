@@ -49,8 +49,18 @@ enum HTTPRequestBody {
                 contentType: "application/x-www-form-urlencoded; charset=\(charset)"
             )
         }
-        let files = try multipartFiles(filesValue, limit: limit)
+        return try encodeMultipart(fields: fields, filesValue: filesValue, charset: charset, limit: limit)
+    }
+
+    private static func encodeMultipart(
+        fields: [(String, String)],
+        filesValue: ReaderM1JSONValue,
+        charset: String,
+        limit: Int
+    ) throws -> EncodedHTTPBody {
         let boundary = "ReaderBoundary-\(UUID().uuidString)"
+        let closingBoundary = "--\(boundary)--\r\n"
+        let closingBoundaryBytes = closingBoundary.utf8.count
         var body = Data()
         for (name, value) in fields {
             try validateMultipartToken(name)
@@ -59,22 +69,24 @@ enum HTTPRequestBody {
             try append(try encodeBoundedText(value, charset: charset, remaining: limit - body.count), limit: limit, to: &body)
             try append("\r\n", limit: limit, to: &body)
         }
-        for file in files {
-            try validateMultipartToken(file.fieldName)
-            try validateMultipartToken(file.filename)
-            guard !containsLineBreak(file.contentType) else {
-                throw invalid("HTTP multipart content type is invalid")
+        guard closingBoundaryBytes <= limit - body.count else {
+            throw invalid(budgetErrorMessage)
+        }
+        let plannedFiles = try planMultipartFiles(
+            filesValue,
+            boundary: boundary,
+            availableBytes: limit - body.count - closingBoundaryBytes
+        )
+        let totalFileBytes = plannedFiles.reduce(0) { $0 + $1.totalBytes }
+        body.reserveCapacity(body.count + totalFileBytes + closingBoundaryBytes)
+        for file in plannedFiles {
+            try append(file.header, limit: limit, to: &body)
+            for value in file.values {
+                try appendByte(try byteValue(value), limit: limit, to: &body)
             }
-            try append("--\(boundary)\r\n", limit: limit, to: &body)
-            try append(
-                "Content-Disposition: form-data; name=\"\(file.fieldName)\"; filename=\"\(file.filename)\"\r\n",
-                limit: limit, to: &body
-            )
-            try append("Content-Type: \(file.contentType)\r\n\r\n", limit: limit, to: &body)
-            try append(file.data, limit: limit, to: &body)
             try append("\r\n", limit: limit, to: &body)
         }
-        try append("--\(boundary)--\r\n", limit: limit, to: &body)
+        try append(closingBoundary, limit: limit, to: &body)
         return EncodedHTTPBody(data: body, contentType: "multipart/form-data; boundary=\(boundary)")
     }
 
@@ -93,18 +105,24 @@ enum HTTPRequestBody {
         }
     }
 
-    private struct File {
-        let fieldName: String
-        let filename: String
-        let contentType: String
-        let data: Data
+    private struct PlannedMultipartFile {
+        let header: String
+        let values: [ReaderM1JSONValue]
+        let totalBytes: Int
     }
 
-    private static func multipartFiles(_ value: ReaderM1JSONValue, limit: Int) throws -> [File] {
+    private static func planMultipartFiles(
+        _ value: ReaderM1JSONValue,
+        boundary: String,
+        availableBytes: Int
+    ) throws -> [PlannedMultipartFile] {
         guard case .array(let entries) = value else {
             throw invalid("HTTP multipart files must be an array")
         }
-        return try entries.map { entry in
+        var planned: [PlannedMultipartFile] = []
+        planned.reserveCapacity(entries.count)
+        var accumulatedBytes = 0
+        for entry in entries {
             guard case .object(let object) = entry,
                   object.keys.allSatisfy({
                       ["fieldName", "filename", "contentType", "data", "filePath"].contains($0)
@@ -114,37 +132,49 @@ enum HTTPRequestBody {
                   case .string(let contentType)? = object["contentType"] else {
                 throw invalid("HTTP multipart file descriptor is invalid")
             }
-            if case .string? = object["filePath"] {
+            if let filePath = object["filePath"], filePath != .null {
                 throw NetworkHostFailure(
                     code: .permissionDenied, phase: .request,
-                    message: "HTTP multipart file bytes must come from Core"
+                    message: "HTTP multipart filePath (@path) is not permitted; inline data bytes from Core are required"
                 )
             }
-            let bytes = try byteArray(object["data"], limit: limit)
-            return File(fieldName: fieldName, filename: filename,
-                        contentType: contentType, data: Data(bytes))
+            try validateMultipartToken(fieldName)
+            try validateMultipartToken(filename)
+            guard !containsLineBreak(contentType) else {
+                throw invalid("HTTP multipart content type is invalid")
+            }
+            guard case .array(let values) = object["data"] else {
+                throw invalid("HTTP multipart file data must be an array")
+            }
+            let header = "--\(boundary)\r\n"
+                + "Content-Disposition: form-data; name=\"\(fieldName)\"; filename=\"\(filename)\"\r\n"
+                + "Content-Type: \(contentType)\r\n\r\n"
+            let overhead = header.utf8.count + 2
+            let remaining = availableBytes - accumulatedBytes
+            guard overhead <= remaining, values.count <= remaining - overhead else {
+                throw invalid(budgetErrorMessage)
+            }
+            for item in values {
+                _ = try byteValue(item)
+            }
+            let entryBytes = overhead + values.count
+            accumulatedBytes += entryBytes
+            planned.append(PlannedMultipartFile(header: header, values: values, totalBytes: entryBytes))
         }
+        return planned
     }
 
-    private static func byteArray(_ value: ReaderM1JSONValue?, limit: Int) throws -> [UInt8] {
-        guard case .array(let values) = value else {
-            throw invalid("HTTP multipart file data must be an array")
+    private static func byteValue(_ value: ReaderM1JSONValue) throws -> UInt8 {
+        let number: Int64
+        switch value {
+        case .integer(let value): number = value
+        case .unsignedInteger(let value): number = Int64(clamping: value)
+        default: throw invalid("HTTP multipart bytes must be integers")
         }
-        guard values.count <= limit else {
-            throw invalid(budgetErrorMessage)
+        guard (0...255).contains(number) else {
+            throw invalid("HTTP multipart byte is out of range")
         }
-        return try values.map { value in
-            let number: Int64
-            switch value {
-            case .integer(let value): number = value
-            case .unsignedInteger(let value): number = Int64(clamping: value)
-            default: throw invalid("HTTP multipart bytes must be integers")
-            }
-            guard (0...255).contains(number) else {
-                throw invalid("HTTP multipart byte is out of range")
-            }
-            return UInt8(number)
-        }
+        return UInt8(number)
     }
 
     private static func encodeBoundedText(_ text: String, charset: String, remaining: Int) throws -> Data {

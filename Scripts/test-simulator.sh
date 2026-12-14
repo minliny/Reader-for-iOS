@@ -301,6 +301,16 @@ case "$mode" in
         -only-testing:ReaderAppTests/M2NetworkHostTests/testSystemCookiesPersistAndLoginWebViewIsPhysicallyIsolated
         -only-testing:ReaderAppTests/M2NetworkHostTests/testRealWebKitTimeoutAndCancelledNavigationPreserveNextGeneration
         -only-testing:ReaderAppTests/M2NetworkHostTests/testMediaBoundedRangeAndCancellationInRealURLSession
+        -only-testing:ReaderAppTests/Wave3AHttpClientTests/testN01Status404And503ReturnBodyWhileOversized503AndAssetEndpointsFail
+        -only-testing:ReaderAppTests/Wave3AHttpClientTests/testN02RawHttpCompletionDecodingBinaryAndOversizedMetadataRecovery
+        -only-testing:ReaderAppTests/Wave3AHttpClientTests/testN03RequestBodyFormMultipartValidationAndLimits
+        -only-testing:ReaderAppTests/Wave3AHttpClientTests/testTransportCancellationTimeoutAndRetryOn503
+        -only-testing:ReaderAppTests/Wave3AHttpClientTests/testStatusErrorRaw401403503BinaryAndNonUTF8InCoreHttpAndSourceFetch
+        -only-testing:ReaderAppTests/Wave3AHttpClientTests/testMultipartPreAllocationTotalBudgetAndFilePathRejection
+        -only-testing:ReaderAppTests/Wave3AHttpClientTests/testRetryBackoffBoundedByDeadlineAndCancelledDuringBackoff
+        -only-testing:ReaderAppTests/Wave3AHttpClientTests/testEmpty200And204BinaryAssetsViaCoreAndNetworkFetch
+        -only-testing:ReaderAppTests/Wave3ASourceImportTests/testSourceImportURLAndSubscriptionCrossMatrix
+        -only-testing:ReaderAppTests/Wave3ASourceImportTests/testNetworkFetchRejectsNon2xxAndPreservesCoverBinaryAsset
       )
     elif [[ "$mode" == m2edit ]]; then
       tests=(-only-testing:ReaderAppTests/M2BusinessJourneyTests/test05ConditionalSourceEditConflictsAndPreservesRules)

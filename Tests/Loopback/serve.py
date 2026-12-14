@@ -118,7 +118,8 @@ class Handler(BaseHTTPRequestHandler):
     def reply(self, status, body, content_type="text/plain; charset=utf-8", **headers):
         raw = body.encode() if isinstance(body, str) else body
         self.send_response(status)
-        self.send_header("Content-Type", content_type)
+        if content_type is not None:
+            self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(raw)))
         for key, value in headers.items():
             self.send_header(key.replace("_", "-"), str(value))
@@ -215,6 +216,19 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, b"<p>" + "中文".encode("gbk") + b"</p>", 'text/html; charset="GBK"')
         elif path == "/host/binary-png":
             self.reply(200, PNG_1X1, "image/png")
+        elif path == "/host/binary-empty-200":
+            self.reply(200, b"", "image/png")
+        elif path == "/host/binary-empty-204":
+            self.reply(204, b"", "image/png")
+        elif match := re.fullmatch(r"/host/status-error-raw/(401|403|503)/(binary|nonutf8)", path):
+            status = int(match[1])
+            variant = match[2]
+            if variant == "binary":
+                self.reply(status, PNG_1X1, "application/octet-stream")
+            else:
+                self.reply(status, b"<!doctype html><p>" + bytes([0xFF, 0xFE, 0x80, 0x81]) + b"</p>", "text/html")
+        elif path == "/host/import-doc":
+            self.import_doc(query)
         elif path == "/host/inspect-body":
             size = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(min(size, 256 * 1024))
@@ -262,6 +276,47 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, MEDIA, "application/octet-stream", Accept_Ranges="bytes")
         else:
             self.reply(404, "unknown Host fixture route")
+
+    def import_doc(self, query):
+        status = int(query.get("status", ["200"])[0])
+        ct_key = query.get("ct", ["json"])[0]
+        kind = query.get("kind", ["valid"])[0]
+        content_types = {
+            "json": "application/json",
+            "octet": "application/octet-stream",
+            "png": "image/png",
+            "text": "text/plain; charset=utf-8",
+            "none": None,
+        }
+        if ct_key not in content_types:
+            self.reply(400, "unknown import-doc ct")
+            return
+        origin = f"http://127.0.0.1:{self.server.server_port}"
+        if kind == "valid":
+            payload = json.dumps(
+                [source_rules(origin + f"/books/importdoc/{item}", name=f"导入来源 {item}") for item in ("primary", "other")],
+                ensure_ascii=False,
+            ).encode("utf-8")
+        elif kind == "valid-bom":
+            payload = b"\xef\xbb\xbf" + json.dumps(
+                [source_rules(origin + "/books/importdocbom/primary", name="导入来源 BOM")],
+                ensure_ascii=False,
+            ).encode("utf-8")
+        elif kind == "sub":
+            payload = json.dumps(
+                [source_rules(origin + "/books/subdoc/primary/package/1", name="回环订阅 v1", group="v1", login=False)],
+                ensure_ascii=False,
+            ).encode("utf-8")
+        elif kind == "empty":
+            payload = b""
+        elif kind == "bom-only":
+            payload = b"\xef\xbb\xbf"
+        elif kind == "invalid-binary":
+            payload = PNG_1X1
+        else:
+            self.reply(400, "unknown import-doc kind")
+            return
+        self.reply(status, payload, content_types[ct_key])
 
     def stream_over_budget(self, status, content_type):
         # Omit Content-Length to exercise the running budget over many

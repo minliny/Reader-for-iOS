@@ -63,7 +63,19 @@ public final class NetworkAndWebHost: CoreHost {
     }
 
     public func fetch(_ params: M2HostHttpRequest) async throws -> M2HostHttpResponse {
-        URLSessionNetwork.fetchReceipt(try await performHTTP(params), params: params)
+        let exchange = try await performHTTP(params)
+        guard (200...299).contains(exchange.response.statusCode) else {
+            throw NetworkHostFailure.status(exchange.response.statusCode)
+        }
+        return URLSessionNetwork.fetchReceipt(exchange, params: params)
+    }
+
+    public func fetchDocumentText(url: URL, timeoutMs: Int64 = 30_000) async throws -> String {
+        let exchange = try await performHTTP(.init(timeoutMs: timeoutMs, url: url.absoluteString))
+        guard (200...299).contains(exchange.response.statusCode) else {
+            throw NetworkHostFailure.status(exchange.response.statusCode)
+        }
+        return try URLSessionNetwork.decodeDocumentText(exchange.data, response: exchange.response)
     }
 
     private func performHTTP(_ params: M2HostHttpRequest) async throws -> URLSessionNetwork.Response {

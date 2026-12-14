@@ -1,5 +1,6 @@
 import Foundation
 import ReaderCoreBridge
+import ReaderHost
 
 extension SourceManagementCoordinator {
     func subscriptions() async throws -> M2RuleSubListData {
@@ -50,14 +51,12 @@ extension SourceManagementCoordinator {
     func fetchSubscriptionPreview(
         _ sub: M2RuleSubData
     ) async throws -> M2RuleSubUpdatePreviewData {
-        guard sub.isBookSourceSubscription else { throw Failure.invalidSubscription }
-        guard let network else { throw Failure.loginHostUnavailable }
-        let head = try await runtime.request(ReaderM2.rulesMutationQuery, .init()).value.head
-        let response = try await network.fetch(.init(timeoutMs: 30_000, url: sub.url))
-        guard let status = response.status, (200...299).contains(status),
-              let remoteJson = response.body, !remoteJson.isEmpty else {
+        guard sub.isBookSourceSubscription, let url = URL(string: sub.url) else {
             throw Failure.invalidSubscription
         }
+        guard let network else { throw Failure.loginHostUnavailable }
+        let head = try await runtime.request(ReaderM2.rulesMutationQuery, .init()).value.head
+        let remoteJson = try await network.fetchDocumentText(url: url, timeoutMs: 30_000)
         let expectation = M2RuleSubUpdatePreviewExpected(
             subscription: .init(id: sub.id, name: sub.name, url: sub.url, type: sub.type,
                                 customOrder: sub.customOrder, autoUpdate: sub.autoUpdate,
@@ -71,6 +70,14 @@ extension SourceManagementCoordinator {
             subscriptionId: sub.id, remoteJson: remoteJson,
             targetKind: .bookSource, expected: expectation
         ))
+    }
+
+    func previewImportURL(_ url: URL) async throws -> GroupedSourceImportPreview {
+        guard let network else { throw Failure.loginHostUnavailable }
+        let text = try await network.fetchDocumentText(url: url, timeoutMs: 30_000)
+        let data = Data(text.utf8)
+        guard data.count <= 8 * 1_024 * 1_024 else { throw SourceDocumentFile.Failure.exceedsLimit }
+        return try await previewGroupedImport(data)
     }
 
     func confirmSubscription(

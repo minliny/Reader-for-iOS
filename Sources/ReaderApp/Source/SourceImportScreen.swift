@@ -258,30 +258,21 @@ struct SourceImportScreen: View {
         Task {
             defer { busy = false }
             do {
-                let data: Data
+                let result: GroupedSourceImportPreview
                 switch inputMode {
                 case .text:
-                    data = Data(text.utf8)
+                    let data = Data(text.utf8)
+                    guard data.count <= 8 * 1_024 * 1_024 else { throw SourceDocumentFile.Failure.exceedsLimit }
+                    result = try await coordinator.previewGroupedImport(data)
                 case .file:
                     guard let file else { return }
-                    data = try await SourceDocumentFile.read(file)
+                    let data = try await SourceDocumentFile.read(file)
+                    guard data.count <= 8 * 1_024 * 1_024 else { throw SourceDocumentFile.Failure.exceedsLimit }
+                    result = try await coordinator.previewGroupedImport(data)
                 case .url:
-                    guard let url, let network = coordinator.network else { throw SourceManagementCoordinator.Failure.loginHostUnavailable }
-                    let result = try await network.fetch(.init(timeoutMs: 30_000, url: url.absoluteString))
-                    guard let status = result.status, (200...299).contains(status) else {
-                        throw SourceDocumentFile.Failure.invalidContent
-                    }
-                    if let body = result.body {
-                        data = Data(body.utf8)
-                    } else if let encoded = result.bodyBase64,
-                              let decoded = Data(base64Encoded: encoded) {
-                        data = decoded
-                    } else {
-                        throw SourceDocumentFile.Failure.invalidContent
-                    }
+                    guard let url else { throw SourceDocumentFile.Failure.invalidURL }
+                    result = try await coordinator.previewImportURL(url)
                 }
-                guard data.count <= 8 * 1_024 * 1_024 else { throw SourceDocumentFile.Failure.exceedsLimit }
-                let result = try await coordinator.previewGroupedImport(data)
                 importPreview = result
                 selected = Set(result.candidates.compactMap(\.sourceId))
                 targetGroupID = result.groups.first?.groupId ?? Self.newGroupTarget

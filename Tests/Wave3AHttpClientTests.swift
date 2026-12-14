@@ -380,6 +380,248 @@ final class Wave3AHttpClientTests: XCTestCase {
         }
     }
 
+    func testStatusErrorRaw401403503BinaryAndNonUTF8InCoreHttpAndSourceFetch() async throws {
+        try await withLibrary { library in
+            let runtime = library.runtime
+            let network = try XCTUnwrap(library.network)
+            let sources = SourceManagementCoordinator(runtime: runtime, network: network)
+            let source = M2BusinessFixture.Source(suite: "wave3araw", edition: "primary")
+            _ = try await m2Import(source, with: sources)
+            let online = OnlineReadingCoordinator(runtime: runtime)
+
+            for status in [401, 403, 503] {
+                for variant in ["binary", "nonutf8"] {
+                    let url = base + "/host/status-error-raw/\(status)/\(variant)"
+                    let raw = try await runtime.request(
+                        ReaderM2.runtimeHostSmokeHttpExecute,
+                        .init(params: .init(url: url))
+                    )
+                    XCTAssertEqual(raw.value.status, Int64(status))
+                    if variant == "binary" {
+                        XCTAssertEqual(raw.value.body, "")
+                        let bytes = try XCTUnwrap(Data(base64Encoded: XCTUnwrap(raw.value.bodyBase64)))
+                        XCTAssertEqual(Array(bytes.prefix(8)), [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+                    } else {
+                        XCTAssertNil(raw.value.bodyBase64)
+                        XCTAssertEqual(raw.value.body?.isEmpty, false)
+                    }
+
+                    do {
+                        _ = try await online.chapter(.init(
+                            sourceId: source.id,
+                            bookId: source.bookID,
+                            chapterTitle: "raw-\(status)-\(variant)",
+                            chapterIndex: 0,
+                            chapterUrl: url
+                        ))
+                        XCTFail("Core chapter fetch must reject \(status)/\(variant)")
+                    } catch let error as CoreRequestFailure {
+                        assertSourceFetchRawError(error, status: status, variant: variant, stage: "chapter")
+                    }
+
+                    do {
+                        _ = try await online.detail(.init(
+                            sourceId: source.id,
+                            book: .init(bookId: url, title: "raw-\(status)-\(variant)"),
+                            bookUrl: url
+                        ))
+                        XCTFail("Core detail fetch must reject \(status)/\(variant)")
+                    } catch let error as CoreRequestFailure {
+                        assertSourceFetchRawError(error, status: status, variant: variant, stage: "detail")
+                    }
+                }
+            }
+        }
+    }
+
+    func testMultipartPreAllocationTotalBudgetAndFilePathRejection() throws {
+        let first = Array(repeating: ReaderM1JSONValue.integer(0x41), count: 450)
+        let second = Array(repeating: ReaderM1JSONValue.integer(0x42), count: 450)
+        let twoFilesBody: ReaderM1JSONValue = .object([
+            "fields": .array([.array([.string("title"), .string("cover")])]),
+            "files": .array([
+                .object([
+                    "fieldName": .string("file1"),
+                    "filename": .string("a.bin"),
+                    "contentType": .string("application/octet-stream"),
+                    "data": .array(first),
+                ]),
+                .object([
+                    "fieldName": .string("file2"),
+                    "filename": .string("b.bin"),
+                    "contentType": .string("application/octet-stream"),
+                    "data": .array(second),
+                ]),
+            ]),
+        ])
+
+        let encoded = try XCTUnwrap(HTTPRequestBody.encode(twoFilesBody, charset: "UTF-8", limit: 4_096))
+        XCTAssertTrue(encoded.contentType?.hasPrefix("multipart/form-data; boundary=ReaderBoundary-") == true)
+
+        let exact = try XCTUnwrap(HTTPRequestBody.encode(twoFilesBody, charset: "UTF-8", limit: encoded.data.count))
+        XCTAssertEqual(exact.data.count, encoded.data.count)
+
+        XCTAssertThrowsError(try HTTPRequestBody.encode(twoFilesBody, charset: "UTF-8", limit: encoded.data.count - 1)) { error in
+            XCTAssertEqual((error as? NetworkHostFailure)?.code, .invalidResponse)
+        }
+        XCTAssertThrowsError(try HTTPRequestBody.encode(twoFilesBody, charset: "UTF-8", limit: 1_024)) { error in
+            XCTAssertEqual((error as? NetworkHostFailure)?.code, .invalidResponse)
+        }
+
+        let eightMiB = 8 * 1_024 * 1_024
+        let halfMiB4 = Array(repeating: ReaderM1JSONValue.integer(0x55), count: 4 * 1_024 * 1_024)
+        let combinedOverEightMiB: ReaderM1JSONValue = .object([
+            "files": .array([
+                .object([
+                    "fieldName": .string("part1"),
+                    "filename": .string("part1.bin"),
+                    "contentType": .string("application/octet-stream"),
+                    "data": .array(halfMiB4),
+                ]),
+                .object([
+                    "fieldName": .string("part2"),
+                    "filename": .string("part2.bin"),
+                    "contentType": .string("application/octet-stream"),
+                    "data": .array(halfMiB4),
+                ]),
+            ]),
+        ])
+        XCTAssertThrowsError(try HTTPRequestBody.encode(combinedOverEightMiB, charset: "UTF-8", limit: eightMiB)) { error in
+            XCTAssertEqual((error as? NetworkHostFailure)?.code, .invalidResponse)
+        }
+
+        let filePathBody: ReaderM1JSONValue = .object([
+            "files": .array([
+                .object([
+                    "fieldName": .string("cover"),
+                    "filename": .string("a.png"),
+                    "contentType": .string("image/png"),
+                    "filePath": .string("@/tmp/secret"),
+                    "data": .array([]),
+                ]),
+            ]),
+        ])
+        XCTAssertThrowsError(try HTTPRequestBody.encode(filePathBody, charset: "UTF-8", limit: eightMiB)) { error in
+            let failure = error as? NetworkHostFailure
+            XCTAssertEqual(failure?.code, .permissionDenied)
+            XCTAssertTrue(failure?.message.contains("filePath") == true)
+            XCTAssertTrue(failure?.message.contains("inline data") == true)
+        }
+    }
+
+    func testRetryBackoffBoundedByDeadlineAndCancelledDuringBackoff() async throws {
+        try await withLibrary { library in
+            let runtime = library.runtime
+
+            let beforeTimeout = try await M2BusinessFixture.state().count("/host/unavailable")
+            let timeoutStart = ContinuousClock.now
+            do {
+                _ = try await runtime.request(
+                    ReaderM2.runtimeHostSmokeHttpExecute,
+                    .init(params: .init(
+                        timeoutMs: 200,
+                        url: base + "/host/unavailable",
+                        retry: .init(maxAttempts: 3, backoffMillis: 5_000)
+                    ))
+                )
+                XCTFail("Retry backoff exceeding total deadline must time out")
+            } catch let error as CoreRequestFailure {
+                let elapsed = timeoutStart.duration(to: .now)
+                XCTAssertEqual(error.m2Value.details?.host?.diagnostics?.code, .timeout)
+                XCTAssertLessThan(elapsed, .seconds(2))
+            }
+            let afterTimeout = try await M2BusinessFixture.state().count("/host/unavailable")
+            XCTAssertEqual(afterTimeout - beforeTimeout, 1)
+
+            let beforeCancel = try await M2BusinessFixture.state().count("/host/unavailable")
+            let witness = AsyncStream<CoreOperationID>.makeStream()
+            let cancelStart = ContinuousClock.now
+            let task = Task {
+                try await runtime.request(
+                    ReaderM2.runtimeHostSmokeHttpExecute,
+                    .init(params: .init(
+                        timeoutMs: 10_000,
+                        url: base + "/host/unavailable",
+                        retry: .init(maxAttempts: 3, backoffMillis: 5_000)
+                    ))
+                ) { id in
+                    witness.continuation.yield(id)
+                    witness.continuation.finish()
+                }
+            }
+            do {
+                try await M2BusinessFixture.waitForRequest("/host/unavailable", after: beforeCancel)
+                var iterator = witness.stream.makeAsyncIterator()
+                let nextOpId = await iterator.next()
+                let opId = try XCTUnwrap(nextOpId)
+                try await Task.sleep(for: .milliseconds(30))
+                try await runtime.cancel(opId)
+                do {
+                    _ = try await task.value
+                    XCTFail("Request cancelled during retry backoff must fail with cancelled")
+                } catch let error as CoreRequestFailure {
+                    XCTAssertEqual(error.m2Value.code, .cancelled)
+                    XCTAssertLessThan(cancelStart.duration(to: .now), .seconds(2))
+                }
+                let afterCancel = try await M2BusinessFixture.state().count("/host/unavailable")
+                XCTAssertEqual(afterCancel - beforeCancel, 1)
+            } catch {
+                witness.continuation.finish()
+                task.cancel()
+                _ = await task.result
+                throw error
+            }
+        }
+    }
+
+    func testEmpty200And204BinaryAssetsViaCoreAndNetworkFetch() async throws {
+        try await withLibrary { library in
+            let runtime = library.runtime
+            let network = try XCTUnwrap(library.network)
+            for (path, expectedStatus) in [("/host/binary-empty-200", Int64(200)), ("/host/binary-empty-204", Int64(204))] {
+                for responseAsset in [false, true] {
+                    let coreReply = try await runtime.request(
+                        ReaderM2.runtimeHostSmokeHttpExecute,
+                        .init(params: .init(url: base + path, responseAsset: responseAsset))
+                    )
+                    XCTAssertEqual(coreReply.value.status, expectedStatus)
+                    XCTAssertEqual(coreReply.value.body, "")
+                    XCTAssertNil(coreReply.value.bodyBase64)
+
+                    let hostReply = try await network.fetch(.init(url: base + path, responseAsset: responseAsset))
+                    XCTAssertEqual(hostReply.status, expectedStatus)
+                    XCTAssertEqual(hostReply.body, "")
+                    XCTAssertNil(hostReply.bodyBase64)
+                }
+            }
+        }
+    }
+
+    private func assertSourceFetchRawError(
+        _ error: CoreRequestFailure,
+        status: Int,
+        variant: String,
+        stage: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let details = error.m2Value.details
+        print(
+            "WAVE3A_SOURCE_FETCH_ERROR stage=\(stage) status=\(status) variant=\(variant) "
+                + "code=\(error.m2Value.code.rawValue) category=\(details?.category ?? "-") "
+                + "reason=\(details?.reason ?? "-") httpStatus=\(details?.httpStatus.map(String.init) ?? "-") "
+                + "retryable=\(error.m2Value.retryable)"
+        )
+        if variant == "binary" {
+            XCTAssertEqual(error.m2Value.code, .invalidParams, file: file, line: line)
+            XCTAssertEqual(details?.reason, "SOURCE_HTTP_BINARY_REQUIRED", file: file, line: line)
+        } else {
+            XCTAssertEqual(details?.category, "SOURCE_HTTP_FAILED", file: file, line: line)
+            XCTAssertEqual(details?.httpStatus, Int64(status), file: file, line: line)
+            XCTAssertEqual(error.m2Value.retryable, status == 503, file: file, line: line)
+        }
+    }
+
     private func inspectRequestBody(
         runtime: CoreRuntimeActor,
         body: ReaderM1JSONValue,

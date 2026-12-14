@@ -57,8 +57,20 @@ enum URLSessionNetwork {
                 let failure = NetworkHostFailure.classified(error)
                 guard attempt < attempts, failure.retryable else { throw failure }
             }
-            let backoff = max(0, min(60_000, params.retry?.backoffMillis ?? 0))
-            try await Task.sleep(for: .milliseconds(backoff))
+            let backoffMillis = max(0, min(60_000, params.retry?.backoffMillis ?? 0))
+            let requestedBackoffSeconds = TimeInterval(backoffMillis) / 1_000
+            let remainingBeforeBackoff = timeout - start.duration(to: .now).timeInterval
+            guard remainingBeforeBackoff > 0 else {
+                throw NetworkHostFailure(code: .timeout, phase: .transport, message: "HTTP deadline exceeded", retryable: true)
+            }
+            let sleepSeconds = min(requestedBackoffSeconds, remainingBeforeBackoff)
+            if sleepSeconds > 0 {
+                try await Task.sleep(for: .seconds(sleepSeconds))
+            }
+            try Task.checkCancellation()
+            if requestedBackoffSeconds >= remainingBeforeBackoff {
+                throw NetworkHostFailure(code: .timeout, phase: .transport, message: "HTTP deadline exceeded", retryable: true)
+            }
         }
         throw NetworkHostFailure(code: .internal, phase: .runtime, message: "HTTP attempt missing")
     }
@@ -95,16 +107,46 @@ enum URLSessionNetwork {
         response.value(forHTTPHeaderField: "Content-Type")
     }
 
-    static func isBinaryContentType(_ contentType: String?) -> Bool {
-        guard let contentType else { return false }
+    static func mediaType(from contentType: String?) -> String? {
+        guard let contentType else { return nil }
         let rawMediaType = contentType.split(separator: ";", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
-        let mediaType = rawMediaType.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if mediaType.hasPrefix("image/") || mediaType.hasPrefix("audio/") ||
-            mediaType.hasPrefix("video/") || mediaType.hasPrefix("font/") {
-            return true
+        let trimmed = rawMediaType.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    static func isBinaryContentType(_ contentType: String?) -> Bool {
+        guard let mediaType = mediaType(from: contentType) else { return false }
+        return isExplicitBinaryMediaType(mediaType) || mediaType == "application/octet-stream"
+    }
+
+    private static func isExplicitBinaryMediaType(_ mediaType: String) -> Bool {
+        mediaType.hasPrefix("image/") || mediaType.hasPrefix("audio/") ||
+            mediaType.hasPrefix("video/") || mediaType.hasPrefix("font/") ||
+            mediaType == "application/pdf" || mediaType == "application/zip" ||
+            mediaType == "application/gzip"
+    }
+
+    static func decodeDocumentText(_ data: Data, response: HTTPURLResponse) throws -> String {
+        if let mediaType = mediaType(from: contentType(from: response)) {
+            if isExplicitBinaryMediaType(mediaType) {
+                throw NetworkHostFailure.invalid("Document response has binary media type \(mediaType)")
+            }
+            let accepted = mediaType == "application/json" ||
+                mediaType.hasSuffix("+json") ||
+                mediaType.hasPrefix("text/") ||
+                mediaType == "application/octet-stream"
+            if !accepted {
+                throw NetworkHostFailure.invalid("Unsupported document media type \(mediaType)")
+            }
         }
-        return mediaType == "application/octet-stream" || mediaType == "application/pdf" ||
-            mediaType == "application/zip" || mediaType == "application/gzip"
+        let payload = data.starts(with: [0xEF, 0xBB, 0xBF]) ? Data(data.dropFirst(3)) : data
+        guard !payload.isEmpty else {
+            throw NetworkHostFailure.invalid("Document response is empty")
+        }
+        guard let text = String(data: payload, encoding: .utf8) else {
+            throw NetworkHostFailure.invalid("Document response is not valid UTF-8")
+        }
+        return text
     }
 
     static func rawResponse(_ payload: Response, params: M2HostHttpRequest) -> CoreRawHttpResponse {
