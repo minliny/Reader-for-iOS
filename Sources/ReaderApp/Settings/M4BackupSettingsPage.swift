@@ -12,6 +12,7 @@ struct M4BackupExportUiState: Sendable, Equatable {
 }
 
 struct M4BackupPreviewUiState: Sendable, Equatable {
+    let packageSha256: String
     let bookCount: Int64
     let shelfCount: Int64
 }
@@ -160,6 +161,7 @@ struct M4BackupSettingsPage: View {
                     send(.share)
                 }
                 .frame(minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget))
+                .disabled(state.isBusy)
             }
         }
     }
@@ -245,11 +247,13 @@ struct M4BackupSettingsPage: View {
                         send(.removeOriginal(bookId: item.bookId))
                     }
                     .frame(minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget))
+                    .disabled(state.isBusy)
                 } else {
                     Button("选择原书文件") {
                         send(.chooseOriginal(bookId: item.bookId))
                     }
                     .frame(minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget))
+                    .disabled(state.isBusy)
                 }
             case .verified:
                 Text("本机留存原书已按长度与 SHA-256 核对（verified）；原书字节仍在包外。")

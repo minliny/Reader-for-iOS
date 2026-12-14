@@ -116,26 +116,42 @@ public actor M4BackupService {
         )
     }
 
-    public func inspectOriginals(
-        package: URL, password: String
-    ) async throws -> M4BackupOriginalInventory {
+    public func inspectPackage(package: URL, password: String) async throws -> M4BackupPackagePreview {
         let content = try readPackage(package)
-        let inspection = try await inspectContent(
-            content, password: password, includeLocalOriginals: true
-        )
-        let values = try inspectionOriginals(inspection)
-        return M4BackupOriginalInventory(
-            packageSha256: inspection.packageSha256, originals: values
-        )
+        let inspection = try await inspectContent(content, password: password, includeLocalOriginals: true)
+        return M4BackupPackagePreview(inspection: inspection, originals: try inspectionOriginals(inspection))
+    }
+
+    public func inspectOriginals(package: URL, password: String) async throws -> M4BackupOriginalInventory {
+        let preview = try await inspectPackage(package: package, password: password)
+        return M4BackupOriginalInventory(packageSha256: preview.inspection.packageSha256, originals: preview.originals)
     }
 
     public func restore(
+        package: URL, password: String, expectedPackageSha256: String,
+        originals: [LibraryRestoreOriginal] = [], quarantineRestoredRules: Bool = true
+    ) async throws -> LibraryRestoreReceipt {
+        try await restoreVerified(
+            package: package, password: password, expectedPackageSha256: expectedPackageSha256,
+            originals: originals, quarantineRestoredRules: quarantineRestoredRules
+        )
+    }
+
+    func restore(
         package: URL, password: String, originals: [LibraryRestoreOriginal] = [],
         quarantineRestoredRules: Bool = true
     ) async throws -> LibraryRestoreReceipt {
-        guard !operationInFlight else {
-            throw M4BackupFailure.journalConflict
-        }
+        try await restoreVerified(
+            package: package, password: password, expectedPackageSha256: nil,
+            originals: originals, quarantineRestoredRules: quarantineRestoredRules
+        )
+    }
+
+    private func restoreVerified(
+        package: URL, password: String, expectedPackageSha256: String?,
+        originals: [LibraryRestoreOriginal], quarantineRestoredRules: Bool
+    ) async throws -> LibraryRestoreReceipt {
+        guard !operationInFlight else { throw M4BackupFailure.journalConflict }
         operationInFlight = true
         defer { operationInFlight = false }
         if let existing = try readJournal(), existing.requiresResume {
@@ -143,9 +159,12 @@ public actor M4BackupService {
         }
         let content = try readPackage(package)
         let packageSha256 = Self.sha256(content)
-        let inspection = try await inspectContent(
-            content, password: password, includeLocalOriginals: true
-        )
+        if let expectedPackageSha256 {
+            guard Self.isSHA256(expectedPackageSha256), packageSha256 == expectedPackageSha256 else {
+                throw M4BackupFailure.previewMismatch
+            }
+        }
+        let inspection = try await inspectContent(content, password: password, includeLocalOriginals: true)
         let resources = try await prepareResources(
             inspection: inspection, supplied: originals
         )

@@ -48,7 +48,12 @@ struct M4BackupSettingsScreen: View {
             allowedContentTypes: [.data, .json],
             allowsMultipleSelection: false
         ) { result in
-            if case .success(let urls) = result { selectedPackage = urls.first }
+            guard !busy else { return }
+            if case .success(let urls) = result {
+                selectedPackage = urls.first
+                clearPreview()
+                restoreReceipt = nil
+            }
         }
         .fileImporter(
             isPresented: $importingOriginal,
@@ -56,6 +61,7 @@ struct M4BackupSettingsScreen: View {
             allowsMultipleSelection: false
         ) { result in
             defer { choosingOriginalBook = nil }
+            guard !busy else { return }
             guard case .success(let urls) = result, let file = urls.first,
                   let bookId = choosingOriginalBook else { return }
             selection.select(file, for: bookId)
@@ -116,7 +122,7 @@ struct M4BackupSettingsScreen: View {
             },
             message: message,
             hasPendingOperation: pendingOperation != nil,
-            canRestore: selectedPackage != nil,
+            canRestore: selectedPackage != nil && preview != nil,
             isBusy: busy
         )
     }
@@ -141,11 +147,15 @@ struct M4BackupSettingsScreen: View {
                 await inspect(selectedPackage, password: password)
             }
         case .restore(let password):
-            guard !busy, let selectedPackage else { return }
+            guard !busy, let selectedPackage, let preview else { return }
             busy = true
             Task {
                 defer { busy = false }
-                await restore(selectedPackage, password: password)
+                await restore(
+                    selectedPackage,
+                    password: password,
+                    expectedPackageSha256: preview.packageSha256
+                )
             }
         case .resume(let password):
             guard !busy else { return }
@@ -155,11 +165,14 @@ struct M4BackupSettingsScreen: View {
                 await resume(password: password)
             }
         case .share:
+            guard !busy else { return }
             sharing = true
         case .chooseOriginal(let bookId):
+            guard !busy else { return }
             choosingOriginalBook = bookId
             importingOriginal = true
         case .removeOriginal(let bookId):
+            guard !busy else { return }
             selection.remove(bookId: bookId)
         }
     }
@@ -179,30 +192,32 @@ struct M4BackupSettingsScreen: View {
 
     private func inspect(_ package: URL, password: String) async {
         do {
-            async let inspected = service.inspect(package: package, password: password)
-            async let inventory = service.inspectOriginals(
-                package: package, password: password
-            )
-            let (value, rows) = try await (inspected, inventory)
+            let loaded = try await service.inspectPackage(package: package, password: password)
             preview = M4BackupPreviewUiState(
-                bookCount: value.counts.books,
-                shelfCount: value.counts.shelfEntries
+                packageSha256: loaded.inspection.packageSha256,
+                bookCount: loaded.inspection.counts.books,
+                shelfCount: loaded.inspection.counts.shelfEntries
             )
-            originals = rows.originals
+            originals = loaded.originals
             selection = M4BackupOriginalSelection()
             message = "清单校验通过，可继续恢复。"
         } catch {
-            preview = nil
-            originals = []
-            selection = M4BackupOriginalSelection()
+            clearPreview()
             message = "备份包校验失败，原书库未改变：\(describe(error))"
         }
     }
 
-    private func restore(_ package: URL, password: String) async {
+    private func restore(
+        _ package: URL,
+        password: String,
+        expectedPackageSha256: String
+    ) async {
         do {
             let receipt = try await service.restore(
-                package: package, password: password, originals: selection.originals()
+                package: package,
+                password: password,
+                expectedPackageSha256: expectedPackageSha256,
+                originals: selection.originals()
             )
             restoreReceipt = receipt
             pendingOperation = try? await service.pendingJournal()
@@ -210,6 +225,10 @@ struct M4BackupSettingsScreen: View {
                 ? "恢复已提交；逐本原书状态见回执。"
                 : "恢复已提交为历史状态，需要冷启核对。"
         } catch {
+            if let failure = error as? M4BackupFailure,
+               failure == .previewMismatch || failure == .packageHashMismatch {
+                clearPreview()
+            }
             restoreReceipt = nil
             pendingOperation = try? await service.pendingJournal()
             message = "恢复失败：\(describe(error))"
@@ -226,6 +245,12 @@ struct M4BackupSettingsScreen: View {
             pendingOperation = try? await service.pendingJournal()
             message = "继续恢复失败：\(describe(error))"
         }
+    }
+
+    private func clearPreview() {
+        preview = nil
+        originals = []
+        selection = M4BackupOriginalSelection()
     }
 
     private func describe(_ error: Error) -> String {

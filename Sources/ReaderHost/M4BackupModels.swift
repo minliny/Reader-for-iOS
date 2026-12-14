@@ -5,6 +5,7 @@ public enum M4BackupFailure: Error, Sendable, Equatable, LocalizedError {
     case invalidEnvelope
     case invalidInspection
     case packageHashMismatch
+    case previewMismatch
     case packageTooLarge
     case contentTooLarge
     case journalConflict
@@ -32,6 +33,8 @@ public enum M4BackupFailure: Error, Sendable, Equatable, LocalizedError {
             return "备份包清单与 Core 校验结果不一致。"
         case .packageHashMismatch:
             return "备份包内容的 SHA-256 校验失败。"
+        case .previewMismatch:
+            return "所选备份包在预览后已发生变化，未执行恢复，请重新预览。"
         case .packageTooLarge:
             return "备份包响应超过允许大小。"
         case .contentTooLarge:
@@ -69,6 +72,19 @@ public enum M4BackupFailure: Error, Sendable, Equatable, LocalizedError {
         case .originalPublicationFailed(let bookId):
             return "书籍 \(bookId) 的原书文件发布到共享原件目录失败。"
         }
+    }
+}
+
+public struct M4BackupPackagePreview: Sendable {
+    public let inspection: M4LibraryPackageInspectData
+    public let originals: [LibraryBackupLocalOriginal]
+
+    public init(
+        inspection: M4LibraryPackageInspectData,
+        originals: [LibraryBackupLocalOriginal]
+    ) {
+        self.inspection = inspection
+        self.originals = originals
     }
 }
 
