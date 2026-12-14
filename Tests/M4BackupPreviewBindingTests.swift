@@ -224,6 +224,181 @@ final class M4BackupPreviewBindingTests: XCTestCase {
         XCTAssertTrue(state.selection.files.isEmpty)
     }
 
+    func testRollbackPendingDecisionStateMachineDualExitsAndConfirmationGuards() {
+        var state = M4BackupPackageBindingState()
+        XCTAssertNil(state.beginExplicitRollbackConfirmation())
+        XCTAssertFalse(state.consumeExplicitRollbackConfirmation(generation: 1))
+
+        // 1) .rollbackBlocked has pendingJournal() == nil, yet reconcilePendingRollback() surfaces .missingLegacyAuthorization.
+        let legacyBlocked = M4RollbackRecoveryPending(
+            operationId: "op-blocked",
+            rollbackOperationId: nil,
+            reason: .missingLegacyAuthorization,
+            currentLiveDatabase: nil,
+            message: "缺少自动回滚授权信息",
+            canExplicitRollback: true,
+            canKeepCurrentLibrary: true
+        )
+        state.applyReconciliation(.pendingDecision(legacyBlocked), pendingOperation: nil)
+        XCTAssertFalse(state.hasPendingOperation)
+        XCTAssertEqual(state.pendingDecision, legacyBlocked)
+
+        let pageBlocked = state.pageState(exported: nil, message: legacyBlocked.message, isBusy: false)
+        XCTAssertFalse(pageBlocked.hasPendingOperation)
+        XCTAssertEqual(pageBlocked.pendingDecision?.reason, .missingLegacyAuthorization)
+        XCTAssertEqual(pageBlocked.pendingDecision?.canExplicitRollback, true)
+        XCTAssertEqual(pageBlocked.pendingDecision?.canKeepCurrentLibrary, true)
+
+        // Secondary confirmation is generation-guarded and one-shot; cancellation blocks execution.
+        let gen1 = state.beginExplicitRollbackConfirmation()
+        XCTAssertEqual(gen1, 1)
+        state.cancelExplicitRollbackConfirmation()
+        XCTAssertNil(state.pendingConfirmationGeneration)
+        XCTAssertFalse(state.consumeExplicitRollbackConfirmation(generation: 1))
+
+        let gen2 = state.beginExplicitRollbackConfirmation()
+        XCTAssertEqual(gen2, 2)
+        XCTAssertFalse(state.consumeExplicitRollbackConfirmation(generation: 1))
+        XCTAssertTrue(state.consumeExplicitRollbackConfirmation(generation: 2))
+        XCTAssertFalse(state.consumeExplicitRollbackConfirmation(generation: 2))
+
+        // 2) Stale live proof transitions to .liveDatabaseChanged without auto-retrying or opening confirmation.
+        let stalePending = M4RollbackRecoveryPending(
+            operationId: "op-blocked",
+            rollbackOperationId: "rb-1",
+            reason: .liveDatabaseChanged,
+            currentLiveDatabase: nil,
+            message: "备份之后的更改将被丢弃",
+            canExplicitRollback: true,
+            canKeepCurrentLibrary: true
+        )
+        state.applyExplicitRollback(.staleLiveDatabase(stalePending), pendingOperation: nil)
+        XCTAssertEqual(state.pendingDecision?.reason, .liveDatabaseChanged)
+        XCTAssertNil(state.pendingConfirmationGeneration)
+        let pageStale = state.pageState(exported: nil, message: stalePending.message, isBusy: false)
+        XCTAssertEqual(pageStale.pendingDecision?.reason, .liveDatabaseChanged)
+        XCTAssertEqual(pageStale.pendingDecision?.canExplicitRollback, true)
+        XCTAssertEqual(pageStale.pendingDecision?.canKeepCurrentLibrary, true)
+
+        // Transient reconciliation failure or .none reconciliation preserves active liveDatabaseChanged decision until resolved.
+        state.failReconciliation(pendingOperation: nil)
+        XCTAssertEqual(state.pendingDecision?.reason, .liveDatabaseChanged)
+        state.applyReconciliation(.none, pendingOperation: nil)
+        XCTAssertEqual(state.pendingDecision?.reason, .liveDatabaseChanged)
+
+        // 3) User confirms again after re-observing -> explicit rollback succeeds and clears pending decision.
+        let gen3 = state.beginExplicitRollbackConfirmation()
+        XCTAssertEqual(gen3, 3)
+        XCTAssertTrue(state.consumeExplicitRollbackConfirmation(generation: 3))
+        let receipt = M4PhysicalRollbackReceipt(
+            backupId: String(repeating: "a", count: 32),
+            sha256: String(repeating: "b", count: 64),
+            revokedResourceGrants: 0,
+            resourceEvidenceRequiringValidation: 0
+        )
+        state.applyExplicitRollback(.rolledBack(receipt), pendingOperation: nil)
+        XCTAssertNil(state.pendingDecision)
+        XCTAssertNil(state.pendingConfirmationGeneration)
+        XCTAssertFalse(state.hasPendingOperation)
+
+        // 4) dispatchedNotCommitted and dispatchedUnknown map cleanly and clear on "保留当前书库" (abandon).
+        for (reason, uiReason) in [
+            (M4PendingRollbackDecisionReason.dispatchedNotCommitted, M4BackupPendingDecisionReasonUiState.dispatchedNotCommitted),
+            (.dispatchedUnknown, .dispatchedUnknown),
+        ] {
+            let pending = M4RollbackRecoveryPending(
+                operationId: "op-\(reason.rawValue)",
+                rollbackOperationId: "rb-\(reason.rawValue)",
+                reason: reason,
+                currentLiveDatabase: nil,
+                message: "pending \(reason.rawValue)",
+                canExplicitRollback: true,
+                canKeepCurrentLibrary: true
+            )
+            state.applyReconciliation(.pendingDecision(pending), pendingOperation: pending.operationId)
+            XCTAssertTrue(state.hasPendingOperation)
+            let ui = state.pageState(exported: nil, message: pending.message, isBusy: false)
+            XCTAssertEqual(ui.pendingDecision?.reason, uiReason)
+            _ = state.beginExplicitRollbackConfirmation()
+            state.applyAbandonPendingRollback(.none, pendingOperation: nil)
+            XCTAssertNil(state.pendingDecision)
+            XCTAssertNil(state.pendingConfirmationGeneration)
+            XCTAssertFalse(state.hasPendingOperation)
+        }
+
+        // 5) Reconciling a finished rollback clears pending decision and stale restoreReceipt.
+        state.applyRestore(LibraryRestoreReceipt(
+            operationId: "op-old",
+            packageSha256: String(repeating: "c", count: 64),
+            status: .committedCurrent,
+            rollbackBackupId: nil,
+            resources: []
+        ))
+        state.applyReconciliation(.rolledBack(receipt), pendingOperation: nil)
+        XCTAssertNil(state.pendingDecision)
+        XCTAssertNil(state.restoreReceipt)
+        XCTAssertFalse(state.hasPendingOperation)
+    }
+
+    func testRollbackBlockedServiceReconciliationDrivesBindingStateDualExits() async throws {
+        let root = try isolatedRoot()
+        let library = try await LibraryHost.open(
+            directory: root.appendingPathComponent("library", isDirectory: true)
+        )
+        let first = try fixture("local-reading", "txt")
+        _ = try await importFixture(first, runtime: library.runtime, root: root)
+        let backup = try await library.runtime.request(
+            ReaderM4.runtimeStorageBackupCreate, M4RuntimeStorageBackupCreateParams()
+        ).value
+        let second = try fixture("m1-window", "epub")
+        _ = try await importFixture(second, runtime: library.runtime, root: root)
+        let service = M4BackupService(dataDirectory: library.dataDirectory, runtime: library.runtime)
+        let blocked = M4RestoreJournal(
+            schemaVersion: M4RestoreJournal.currentSchemaVersion,
+            operationId: "ui-blocked-\(UUID().uuidString.lowercased())",
+            packageSha256: String(repeating: "5", count: 64),
+            bundleSha256: String(repeating: "5", count: 64),
+            rollbackBackupId: backup.backupId,
+            rollbackSha256: backup.sha256,
+            quarantineRestoredRules: false,
+            parentPhase: .rollbackBlocked,
+            failure: M4RestoreFailureRecord(original: "legacy failed", recovery: "需要确认"),
+            resources: []
+        )
+        try await service.writeJournal(blocked)
+
+        // Page load uses reconcilePendingRollback() because pendingJournal() is nil for .rollbackBlocked.
+        let pendingOp = try await service.pendingJournal()
+        XCTAssertNil(pendingOp)
+        let outcome = try await service.reconcilePendingRollback()
+        var state = M4BackupPackageBindingState()
+        state.applyReconciliation(outcome, pendingOperation: pendingOp)
+        XCTAssertEqual(state.pendingDecision?.reason, .missingLegacyAuthorization)
+
+        // Exit 1: keep current library via abandonPendingRollback().
+        let abandonOutcome = try await service.abandonPendingRollback()
+        state.applyAbandonPendingRollback(abandonOutcome, pendingOperation: try await service.pendingJournal())
+        XCTAssertNil(state.pendingDecision)
+        XCTAssertFalse(state.hasPendingOperation)
+
+        // Exit 2: re-write blocked journal, confirm, re-observe, and attemptExplicitRollback().
+        try await service.writeJournal(blocked)
+        state.applyReconciliation(
+            try await service.reconcilePendingRollback(),
+            pendingOperation: try await service.pendingJournal()
+        )
+        let gen = try XCTUnwrap(state.beginExplicitRollbackConfirmation())
+        XCTAssertTrue(state.consumeExplicitRollbackConfirmation(generation: gen))
+        let freshProof = try await service.observeLiveDatabase()
+        let result = try await service.attemptExplicitRollback(expectedLiveDatabase: freshProof)
+        state.applyExplicitRollback(result, pendingOperation: try await service.pendingJournal())
+        guard case .rolledBack = result else {
+            return XCTFail("Expected .rolledBack, got \(result)")
+        }
+        XCTAssertNil(state.pendingDecision)
+        await library.runtime.close()
+    }
+
     private func makePackagePreview(packageSha256: String, bookId: String) -> M4BackupPackagePreview {
         let inspection = M4LibraryPackageInspectData(
             format: "reader.library.package",

@@ -537,6 +537,147 @@ final class M4BackupRollbackStatusTests: XCTestCase {
         await library.runtime.close()
     }
 
+    func testS03FailedPhaseWithDispatchedRollbackCurrentReconcilesOnResumePending() async throws {
+        let setup = try await prepareFailedDispatchedRollbackFixture(
+            password: "failed-dispatched-current-password",
+            operationPrefix: "failed-dispatched",
+            originalFailure: "apply failed before rollback",
+            performCoreRollback: true
+        )
+        await setup.library.runtime.close()
+
+        let cold = try await LibraryHost.open(directory: setup.libraryDir)
+        let coldService = M4BackupService(dataDirectory: setup.libraryDir, runtime: cold.runtime)
+        let pendingBefore = try await coldService.pendingJournal()
+        XCTAssertEqual(pendingBefore, setup.journal.operationId)
+
+        var rolledBackError: M4RestoreRolledBack?
+        do {
+            _ = try await coldService.resumePending(password: setup.password)
+            XCTFail("Expected resumePending to reconcile .current rollback and throw M4RestoreRolledBack")
+        } catch let error as M4RestoreRolledBack {
+            rolledBackError = error
+        }
+        XCTAssertEqual(rolledBackError?.originalError, "apply failed before rollback")
+        let reconciled = try await unwrapJournal(coldService)
+        XCTAssertEqual(reconciled.parentPhase, .rolledBack)
+        XCTAssertEqual(reconciled.rollbackDispatched, false)
+        XCTAssertFalse(reconciled.requiresResume)
+        let pendingAfter = try await coldService.pendingJournal()
+        XCTAssertNil(pendingAfter)
+        let coldShelf = try await M4BackupTests().shelfIDs(cold)
+        XCTAssertEqual(coldShelf, ["local:\(setup.bookId)"])
+        let coldState = try await M4BackupTests().librarySnapshot(
+            cold.runtime, dataDirectory: setup.libraryDir
+        )
+        XCTAssertEqual(coldState, setup.expectedState)
+        await cold.runtime.close()
+    }
+
+    func testS03StatusRpcFailureDuringResumePendingPreservesDispatchedJournal() async throws {
+        let setup = try await prepareFailedDispatchedRollbackFixture(
+            password: "status-rpc-failure-resume-password",
+            operationPrefix: "rpc-fail-resume",
+            originalFailure: "apply failed",
+            performCoreRollback: false
+        )
+        let service = M4BackupService(dataDirectory: setup.libraryDir, runtime: setup.library.runtime)
+        await setup.library.runtime.close()
+
+        var resumeThrew = false
+        do {
+            _ = try await service.resumePending(password: setup.password)
+            XCTFail("Expected resumePending to fail when status RPC fails")
+        } catch {
+            resumeThrew = true
+        }
+        XCTAssertTrue(resumeThrew)
+
+        let preserved = try await unwrapJournal(service)
+        XCTAssertEqual(preserved.parentPhase, .failed)
+        XCTAssertEqual(preserved.rollbackDispatched, true)
+        XCTAssertEqual(preserved.rollbackOperationId, setup.rollbackOpId)
+        XCTAssertTrue(preserved.requiresResume)
+        let pendingAfterFail = try await service.pendingJournal()
+        XCTAssertEqual(pendingAfterFail, setup.journal.operationId)
+
+        let reopened = try await LibraryHost.open(directory: setup.libraryDir)
+        let shelfAfter = try await M4BackupTests().shelfIDs(reopened)
+        XCTAssertEqual(shelfAfter, ["local:\(setup.bookId)"])
+        let stateAfter = try await M4BackupTests().librarySnapshot(
+            reopened.runtime, dataDirectory: setup.libraryDir
+        )
+        XCTAssertEqual(stateAfter, setup.expectedState)
+        await reopened.runtime.close()
+    }
+
+    private func prepareFailedDispatchedRollbackFixture(
+        password: String,
+        operationPrefix: String,
+        originalFailure: String,
+        performCoreRollback: Bool
+    ) async throws -> (
+        libraryDir: URL,
+        library: LibraryHost,
+        bookId: String,
+        expectedState: M4BackupTests.LibrarySnapshot,
+        password: String,
+        rollbackOpId: String,
+        journal: M4RestoreJournal
+    ) {
+        let root = try isolatedRoot()
+        let libraryDir = root.appendingPathComponent("library", isDirectory: true)
+        let library = try await LibraryHost.open(directory: libraryDir)
+        let book = try await importFixture(
+            try fixture("local-reading", "txt"), runtime: library.runtime, root: root
+        )
+        let expectedState = try await M4BackupTests().librarySnapshot(
+            library.runtime, dataDirectory: libraryDir
+        )
+        let exported = try await M4BackupService(
+            dataDirectory: libraryDir, runtime: library.runtime
+        ).export(password: password)
+        let backup = try await library.runtime.request(
+            ReaderM4.runtimeStorageBackupCreate, M4RuntimeStorageBackupCreateParams()
+        ).value
+        let proofAtBackup = try M4LiveDatabaseObserver.validate(backup.liveProof)
+        let rollbackOpId = "physical-rollback-v1-\(UUID().uuidString.lowercased())"
+        if performCoreRollback {
+            let restored = try await library.runtime.request(
+                ReaderM4.runtimeStorageBackupRestore,
+                .init(
+                    operationId: rollbackOpId,
+                    backupId: backup.backupId,
+                    expectedSha256: backup.sha256,
+                    expectedLiveProof: backup.liveProof
+                )
+            ).value
+            XCTAssertTrue(restored.restored)
+        }
+        let service = M4BackupService(dataDirectory: libraryDir, runtime: library.runtime)
+        try M4BackupTests().cachePackage(exported.file, sha256: exported.packageSha256, in: libraryDir)
+        let journal = M4RestoreJournal(
+            schemaVersion: M4RestoreJournal.currentSchemaVersion,
+            operationId: "\(operationPrefix)-\(UUID().uuidString.lowercased())",
+            packageSha256: exported.packageSha256,
+            bundleSha256: exported.packageSha256,
+            rollbackBackupId: backup.backupId,
+            rollbackSha256: backup.sha256,
+            quarantineRestoredRules: false,
+            parentPhase: .failed,
+            failure: M4RestoreFailureRecord(original: originalFailure, recovery: nil),
+            resources: [],
+            rollbackLiveDatabase: proofAtBackup,
+            rollbackKind: .physical,
+            rollbackDispatched: true,
+            rollbackOperationId: rollbackOpId,
+            rollbackDispatchLiveDatabase: proofAtBackup
+        )
+        try await service.writeJournal(journal)
+        XCTAssertTrue(journal.requiresResume)
+        return (libraryDir, library, book.bookId, expectedState, password, rollbackOpId, journal)
+    }
+
     private func unwrapJournal(
         _ service: M4BackupService,
         file: StaticString = #filePath,

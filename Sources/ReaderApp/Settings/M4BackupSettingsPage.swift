@@ -49,12 +49,40 @@ struct M4BackupRestoreReceiptUiState: Sendable, Equatable {
     let resources: [M4BackupRestoreResourceUiState]
 }
 
+enum M4BackupPendingDecisionReasonUiState: String, Sendable, Equatable {
+    case liveDatabaseChanged
+    case dispatchedNotCommitted
+    case dispatchedUnknown
+    case missingLegacyAuthorization
+
+    var title: String {
+        switch self {
+        case .liveDatabaseChanged:
+            return "备份后书库已发生新写入"
+        case .dispatchedNotCommitted:
+            return "上次回滚尚未提交"
+        case .dispatchedUnknown:
+            return "无法确认上次回滚是否完成"
+        case .missingLegacyAuthorization:
+            return "缺少自动回滚授权信息"
+        }
+    }
+}
+
+struct M4BackupPendingDecisionUiState: Sendable, Equatable {
+    let reason: M4BackupPendingDecisionReasonUiState
+    let message: String
+    let canExplicitRollback: Bool
+    let canKeepCurrentLibrary: Bool
+}
+
 struct M4BackupSettingsPageUiState: Sendable, Equatable {
     var packageName: String?
     var exported: M4BackupExportUiState?
     var preview: M4BackupPreviewUiState?
     var originals: [M4BackupOriginalUiState] = []
     var restoreReceipt: M4BackupRestoreReceiptUiState?
+    var pendingDecision: M4BackupPendingDecisionUiState?
     var message: String?
     var hasPendingOperation = false
     var canRestore = false
@@ -62,11 +90,14 @@ struct M4BackupSettingsPageUiState: Sendable, Equatable {
 }
 
 enum M4BackupSettingsPageIntent: Sendable, Equatable {
+    case refresh
     case export(password: String)
     case choosePackage
     case inspect(password: String)
     case restore(password: String)
     case resume(password: String)
+    case requestExplicitRollback
+    case keepCurrentLibrary
     case share
     case chooseOriginal(bookId: String)
     case removeOriginal(bookId: String)
@@ -82,6 +113,9 @@ struct M4BackupSettingsPage: View {
         ReaderPageScaffold("") {
             Form {
                 passwordSection
+                if let decision = state.pendingDecision {
+                    pendingDecisionSection(decision)
+                }
                 exportSection
                 restoreSection
                 if !state.originals.isEmpty {
@@ -96,6 +130,9 @@ struct M4BackupSettingsPage: View {
                             .foregroundStyle(theme.secondaryText)
                     }
                 }
+            }
+            .refreshable {
+                send(.refresh)
             }
             .scrollContentBackground(.hidden)
             .background(theme.background)
@@ -186,13 +223,19 @@ struct M4BackupSettingsPage: View {
                 .frame(minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget))
                 .disabled(state.isBusy || password.isEmpty || !state.canRestore)
             }
-            if state.hasPendingOperation {
+            if state.hasPendingOperation, state.pendingDecision == nil {
                 Button("继续未收口恢复") {
                     send(.resume(password: password))
                 }
                 .frame(minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget))
                 .disabled(state.isBusy || password.isEmpty)
             }
+            Button("刷新恢复状态") {
+                send(.refresh)
+            }
+            .frame(minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget))
+            .disabled(state.isBusy)
+            .accessibilityIdentifier("m4-backup-refresh-status")
             if let preview = state.preview {
                 Text("书籍 \(preview.bookCount) 本，书架 \(preview.shelfCount) 项")
                     .font(.footnote)
@@ -278,6 +321,33 @@ struct M4BackupSettingsPage: View {
                     .foregroundStyle(theme.secondaryText)
                     .lineLimit(1)
             }
+        }
+    }
+
+    private func pendingDecisionSection(
+        _ decision: M4BackupPendingDecisionUiState
+    ) -> some View {
+        Section("回滚需要确认") {
+            Text(decision.reason.title)
+                .font(.headline)
+            Text(decision.message)
+                .font(.footnote)
+                .foregroundStyle(theme.warning)
+            Text("若选择「重新观察并确认回滚」，系统将重新观察当前书库，备份之后的更改将被丢弃。")
+                .font(.footnote)
+                .foregroundStyle(theme.secondaryText)
+            Button("重新观察并确认回滚", role: .destructive) {
+                send(.requestExplicitRollback)
+            }
+            .frame(minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget))
+            .disabled(state.isBusy || !decision.canExplicitRollback)
+            .accessibilityIdentifier("m4-backup-explicit-rollback")
+            Button("保留当前书库") {
+                send(.keepCurrentLibrary)
+            }
+            .frame(minHeight: CGFloat(ReaderDesignMetrics.minimumActionTarget))
+            .disabled(state.isBusy || !decision.canKeepCurrentLibrary)
+            .accessibilityIdentifier("m4-backup-keep-current")
         }
     }
 
