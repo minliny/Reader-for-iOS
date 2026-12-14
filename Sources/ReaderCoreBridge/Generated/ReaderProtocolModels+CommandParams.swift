@@ -1,8 +1,8 @@
 // GENERATED FILE — DO NOT EDIT.
 // Generator: scripts/generate-protocol-bindings.mjs
 // Inputs and SHA-256 fingerprints:
-//   protocol/reader-command.schema.json  17f5aa36744c079ded5d999c84218908e4bc1a67c222f326c369dd645cac74fb
-//   protocol/reader-event.schema.json  3d32f95f2835f8fc1a45a68541284abf2a055ab7724765ec4bca3084a85af89e
+//   protocol/reader-command.schema.json  359671c6a466fbb427cf2a9c7727bd429aba31a57f5e5eeb7fff959c539765a7
+//   protocol/reader-event.schema.json  71f92173f23d32147e7e8a7a3df5479dc1e81bfd223683d5cad6392e4861623f
 //   protocol/reader-runtime-config.schema.json  25a1d92ed101ee6710c23577a4e560f3e2af07f0edf811600d95d7ef538c5239
 //   protocol/reader-m2-bindings.schema.json  c0b186444af2c1e8facaa385f27393d66e6a573be1d1399ba86831be93b339aa
 //   protocol/reader-m2-host.schema.json  f74615cd4fa59a1d5b284f36cc958fa05c55432e9d9d773a1540c2114de4ea98
@@ -15,13 +15,13 @@
 //   protocol/reader-m3-manga.schema.json  6b4f2724126b1beddd69192908ee690aca37f2b9775d2297c98fcabb49d115a7
 //   protocol/reader-m3-speech.schema.json  2b4f58a59c1329782fa90bd271217d2187a292171577cc9cb89cac1dbc54fed4
 //   protocol/reader-m3-reading-entry.schema.json  cb9f04605baf3975d109703c32da3e955aed6957d0f481757645be7a1691641e
-//   protocol/reader-m4-bindings.schema.json  04efa843744517f9f71d53804deb0a7ed908f3ac1f70fa4f0190875ce5c2066d
+//   protocol/reader-m4-bindings.schema.json  bb78c962b91c0a02fae8ceef042595650c739f6fc96a0f57cffedfb3b8a5c60f
 // Module: ReaderCoreClient / Generated. Types are Codable + Sendable so a
 // host can hand them between its own queues without shared mutable state.
 
 import Foundation
 
-// Command params models: 248 definitions.
+// Command params models: 249 definitions.
 /// Params schema `BookChapterReviewParams` (7 declared properties).
 public struct BookChapterReviewParams: Codable, Sendable {
     public let sourceId: String
@@ -2121,14 +2121,29 @@ public struct RuntimeStorageBackupCreateParams: Codable, Sendable {
     public init() {}
 }
 
-/// Params schema `RuntimeStorageBackupRestoreParams` (2 declared properties).
+/// Params schema `RuntimeStorageBackupRestoreParams` (4 declared properties).
 public struct RuntimeStorageBackupRestoreParams: Codable, Sendable {
+    public let operationId: String
     public let backupId: String
     public let expectedSha256: String
+    public let expectedLiveProof: ReaderJSONValue
 
-    public init(backupId: String, expectedSha256: String) {
+    public init(operationId: String, backupId: String, expectedSha256: String, expectedLiveProof: ReaderJSONValue) {
+        self.operationId = operationId
         self.backupId = backupId
         self.expectedSha256 = expectedSha256
+        self.expectedLiveProof = expectedLiveProof
+    }
+}
+
+/// Params schema `RuntimeStorageBackupRestoreStatusParams` (2 declared properties).
+public struct RuntimeStorageBackupRestoreStatusParams: Codable, Sendable {
+    public let operationId: String
+    public let expectedLiveProof: ReaderJSONValue?
+
+    public init(operationId: String, expectedLiveProof: ReaderJSONValue? = nil) {
+        self.operationId = operationId
+        self.expectedLiveProof = expectedLiveProof
     }
 }
 

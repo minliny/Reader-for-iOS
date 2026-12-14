@@ -263,6 +263,14 @@ extension M4BackupService {
         try? FileManager.default.removeItem(at: staged)
     }
 
+    func cleanupStagedOriginals(in journal: M4RestoreJournal) {
+        let hashes = Set(journal.resources.compactMap { $0.original?.sha256 })
+        for sha256 in hashes {
+            let staged = originalCacheDirectory.appendingPathComponent(sha256 + ".source")
+            try? FileManager.default.removeItem(at: staged)
+        }
+    }
+
     private func verifiedStagedOriginal(
         _ original: M4LocalBookOriginalData, bookId: String
     ) throws -> URL {

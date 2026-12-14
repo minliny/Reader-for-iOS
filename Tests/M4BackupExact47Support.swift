@@ -4,6 +4,44 @@ import ReaderCoreBridge
 import XCTest
 @testable import ReaderApp
 
+struct M4Exact47SuccessCheckpoint: Codable {
+    let writerPID: Int32
+    let rootName: String
+    let bookId: String
+    let missingOriginalBookId: String
+    let derivedSourceId: String
+    let derivedGroupName: String
+    let originalSHA256: String
+    let originalByteLength: Int64
+    let operationId: String
+    let rollbackBackupId: String
+    let rollbackSha256: String
+    let originalState: M4BackupTests.LibrarySnapshot
+    let restoredState: M4BackupTests.LibrarySnapshot
+}
+
+struct M4Exact47RollbackCheckpoint: Codable {
+    let writerPID: Int32
+    let rootName: String
+    let originalState: M4BackupTests.LibrarySnapshot
+}
+
+struct M4Exact47LostAckCheckpoint: Codable {
+    let writerPID: Int32
+    let rootName: String
+    let operationId: String
+    let packageSha256: String
+    let bookId: String
+    let original: M4LocalBookOriginalData
+}
+
+struct M4Exact47RejectedCheckpoint: Codable {
+    let writerPID: Int32
+    let rootName: String
+    let originalState: M4BackupTests.LibrarySnapshot
+    let originalError: String
+}
+
 private struct M4Exact47InspectionOriginal: Decodable {
     let bookId: String
     let original: M4LocalBookOriginalData?

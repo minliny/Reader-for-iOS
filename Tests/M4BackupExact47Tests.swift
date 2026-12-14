@@ -4,44 +4,6 @@ import ReaderCoreBridge
 import XCTest
 @testable import ReaderApp
 
-private struct M4Exact47SuccessCheckpoint: Codable {
-    let writerPID: Int32
-    let rootName: String
-    let bookId: String
-    let missingOriginalBookId: String
-    let derivedSourceId: String
-    let derivedGroupName: String
-    let originalSHA256: String
-    let originalByteLength: Int64
-    let operationId: String
-    let rollbackBackupId: String
-    let rollbackSha256: String
-    let originalState: M4BackupTests.LibrarySnapshot
-    let restoredState: M4BackupTests.LibrarySnapshot
-}
-
-private struct M4Exact47RollbackCheckpoint: Codable {
-    let writerPID: Int32
-    let rootName: String
-    let originalState: M4BackupTests.LibrarySnapshot
-}
-
-private struct M4Exact47LostAckCheckpoint: Codable {
-    let writerPID: Int32
-    let rootName: String
-    let operationId: String
-    let packageSha256: String
-    let bookId: String
-    let original: M4LocalBookOriginalData
-}
-
-private struct M4Exact47RejectedCheckpoint: Codable {
-    let writerPID: Int32
-    let rootName: String
-    let originalState: M4BackupTests.LibrarySnapshot
-    let originalError: String
-}
-
 @MainActor
 extension M4BackupTests {
     @objc func test10ExactLibrary47RestoreCompletesFourStages() async throws {
@@ -385,12 +347,19 @@ extension M4BackupTests {
         let restoredShelf = try await shelfIDs(target)
         XCTAssertEqual(restoredShelf, ["local:\(imported.bookId)"])
 
+        let opId = "test12-rollback-\(UUID().uuidString.lowercased())"
+        let currentProof = try await service.observeLiveDatabase()
         let restored = try await target.runtime.request(
             ReaderM4.runtimeStorageBackupRestore,
-            .init(backupId: backup.backupId, expectedSha256: backup.sha256)
+            .init(
+                operationId: opId,
+                backupId: backup.backupId,
+                expectedSha256: backup.sha256,
+                expectedLiveProof: currentProof.runtimeProof
+            )
         ).value
         try M4PhysicalRollbackValidation.requireSuccess(
-            restored, backupId: backup.backupId,
+            restored, operationId: opId, backupId: backup.backupId,
             expectedSha256: backup.sha256
         )
         XCTAssertTrue(restored.restored)

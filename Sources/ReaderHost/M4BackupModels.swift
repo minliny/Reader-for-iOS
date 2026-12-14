@@ -23,6 +23,7 @@ public enum M4BackupFailure: Error, Sendable, Equatable, LocalizedError {
     case physicalRollbackResultInvalid
     case rollbackAuthorizationRequired
     case rollbackLiveDatabaseChanged
+    case rollbackDecisionRequired(M4PendingRollbackDecisionReason)
     case originalPublicationFailed(bookId: String)
 
     public var errorDescription: String? {
@@ -68,7 +69,18 @@ public enum M4BackupFailure: Error, Sendable, Equatable, LocalizedError {
         case .rollbackAuthorizationRequired:
             return "缺少实时书库身份或写入代次绑定，拒绝自动回滚。"
         case .rollbackLiveDatabaseChanged:
-            return "备份后书库已发生新的写入或身份变化，已拒绝覆盖回滚。"
+            return "备份后书库已发生新的写入或身份变化；若确认继续回滚，备份之后的更改将被丢弃。"
+        case .rollbackDecisionRequired(let reason):
+            switch reason {
+            case .liveDatabaseChanged:
+                return "备份后书库已发生新的写入，请重新确认丢弃更改后回滚或保留当前书库。"
+            case .dispatchedNotCommitted:
+                return "上次回滚尚未提交，请选择重新回滚（备份之后的更改将被丢弃）或保留当前书库。"
+            case .dispatchedUnknown:
+                return "无法确认上次回滚是否完成，请选择重新回滚（备份之后的更改将被丢弃）或保留当前书库。"
+            case .missingLegacyAuthorization:
+                return "缺少自动回滚授权信息，请确认后重新回滚（备份之后的更改将被丢弃）或保留当前书库。"
+            }
         case .originalPublicationFailed(let bookId):
             return "书籍 \(bookId) 的原书文件发布到共享原件目录失败。"
         }
@@ -313,13 +325,66 @@ public struct LibraryRestoreReceipt: Sendable, Equatable {
     }
 }
 
+/// Reason why a pending rollback requires an explicit user decision before proceeding.
+public enum M4PendingRollbackDecisionReason: String, Sendable, Equatable {
+    case liveDatabaseChanged
+    case dispatchedNotCommitted
+    case dispatchedUnknown
+    case missingLegacyAuthorization
+}
+
+/// Actionable pending-decision state returned for recoverable stale proof, unknown/uncommitted rollback, or `.rollbackBlocked`.
+public struct M4RollbackRecoveryPending: Sendable, Equatable {
+    public let operationId: String
+    public let rollbackOperationId: String?
+    public let reason: M4PendingRollbackDecisionReason
+    public let currentLiveDatabase: M4LiveDatabaseProof?
+    public let message: String
+    public let canExplicitRollback: Bool
+    public let canKeepCurrentLibrary: Bool
+
+    public init(
+        operationId: String,
+        rollbackOperationId: String?,
+        reason: M4PendingRollbackDecisionReason,
+        currentLiveDatabase: M4LiveDatabaseProof?,
+        message: String,
+        canExplicitRollback: Bool,
+        canKeepCurrentLibrary: Bool
+    ) {
+        self.operationId = operationId
+        self.rollbackOperationId = rollbackOperationId
+        self.reason = reason
+        self.currentLiveDatabase = currentLiveDatabase
+        self.message = message
+        self.canExplicitRollback = canExplicitRollback
+        self.canKeepCurrentLibrary = canKeepCurrentLibrary
+    }
+}
+
+/// Outcome of reconciling an interrupted or blocked physical rollback journal on startup.
+public enum M4RollbackRecoveryOutcome: Sendable, Equatable {
+    case none
+    case rolledBack(M4PhysicalRollbackReceipt?)
+    case pendingDecision(M4RollbackRecoveryPending)
+}
+
+/// Outcome of an explicit physical rollback attempt, distinguishing committed rollback from a recoverable stale proof.
+public enum M4ExplicitRollbackResult: Sendable, Equatable {
+    case rolledBack(M4PhysicalRollbackReceipt)
+    case staleLiveDatabase(M4RollbackRecoveryPending)
+}
+
 public enum M4PhysicalRollbackValidation {
     @discardableResult
     public static func requireSuccess(
-        _ result: M4RuntimeStorageBackupRestoreData, backupId: String,
+        _ result: M4RuntimeStorageBackupRestoreData,
+        operationId: String? = nil,
+        backupId: String,
         expectedSha256: String
     ) throws -> M4RuntimeStorageBackupRestoreData {
         guard result.restored,
+              operationId == nil || result.operationId == operationId,
               result.backupId == backupId,
               result.sha256 == expectedSha256,
               isSupportedFormat(result.format, version: result.schemaUserVersion) else {
@@ -328,15 +393,45 @@ public enum M4PhysicalRollbackValidation {
         return result
     }
 
+    /// Validates a status query receipt against the pending rollback journal identity.
+    static func receipt(
+        from receipt: M4RuntimeStorageBackupRestoreReceipt,
+        expectedBackupId: String,
+        expectedSha256: String
+    ) throws -> M4PhysicalRollbackReceipt {
+        guard expectedBackupId.isEmpty || receipt.backupId == expectedBackupId,
+              receipt.sha256 == expectedSha256,
+              isSupportedReceiptFormat(receipt.format, version: receipt.schemaUserVersion) else {
+            throw M4BackupFailure.physicalRollbackResultInvalid
+        }
+        return M4PhysicalRollbackReceipt(
+            backupId: receipt.backupId,
+            sha256: receipt.sha256,
+            revokedResourceGrants: receipt.revokedResourceGrants,
+            resourceEvidenceRequiringValidation: receipt.resourceEvidenceRequiringValidation
+        )
+    }
+
     private static func isSupportedFormat(
         _ format: M4RuntimeStorageBackupRestoreDataFormat,
         version: M4RuntimeStorageBackupRestoreDataSchemaUserVersion
     ) -> Bool {
+        isMatchingFormat(format.rawValue, version: version.rawValue)
+    }
+
+    private static func isSupportedReceiptFormat(
+        _ format: M4RuntimeStorageBackupRestoreReceiptFormat,
+        version: M4RuntimeStorageBackupRestoreReceiptSchemaUserVersion
+    ) -> Bool {
+        isMatchingFormat(format.rawValue, version: version.rawValue)
+    }
+
+    private static func isMatchingFormat(_ format: String, version: Int64) -> Bool {
         switch (format, version) {
-        case (.library47, .v47),
-             (.library48, .v48),
-             (.library49, .v49),
-             (.library50, .v50):
+        case ("library47", 47),
+             ("library48", 48),
+             ("library49", 49),
+             ("library50", 50):
             return true
         default:
             return false

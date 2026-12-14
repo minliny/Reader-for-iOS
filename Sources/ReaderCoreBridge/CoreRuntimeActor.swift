@@ -15,6 +15,21 @@ public struct CoreRequestFailure: Error, Sendable {
     public let value: ReaderM1Error
     public let m2Value: M2ProtocolError
     public let storageReason: String?
+    public let recoverable: Bool?
+
+    public init(
+        id: CoreOperationID,
+        value: ReaderM1Error,
+        m2Value: M2ProtocolError,
+        storageReason: String? = nil,
+        recoverable: Bool? = nil
+    ) {
+        self.id = id
+        self.value = value
+        self.m2Value = m2Value
+        self.storageReason = storageReason
+        self.recoverable = recoverable
+    }
 }
 
 public struct CoreHostControlRejection: Error, Sendable {
@@ -82,6 +97,7 @@ public actor CoreRuntimeActor {
             struct Details: Decodable {
                 let category: String?
                 let storageReason: String?
+                let recoverable: Bool?
             }
 
             let details: Details?
@@ -294,7 +310,8 @@ public actor CoreRuntimeActor {
                 let error = CoreRequestFailure(id: id,
                     value: try decoder.decode(ReaderM1ErrorEvent.self, from: bytes).error,
                     m2Value: try decoder.decode(M2ProtocolErrorEvent.self, from: bytes).error,
-                    storageReason: diagnostic?.storageReason)
+                    storageReason: diagnostic?.storageReason,
+                    recoverable: diagnostic?.recoverable)
                 terminal = .failure(error)
                 if route.requestId == 0 {
                     if let deliveryId = route.deliveryId, deliveryId > 0 {

@@ -3,7 +3,7 @@ import Foundation
 import ReaderCoreBridge
 
 public actor M4BackupService {
-    private struct ExportEnvelope: Decodable {
+    struct ExportEnvelope: Decodable {
         let schemaVersion: Int
         let scope: String
         let content: String
@@ -11,7 +11,7 @@ public actor M4BackupService {
         let localOriginals: [ExportLocalOriginal]
     }
 
-    private struct ExportLocalOriginal: Decodable {
+    struct ExportLocalOriginal: Decodable {
         let bookId: String
         let original: M4LocalBookOriginalData?
     }
@@ -34,7 +34,7 @@ public actor M4BackupService {
     let retainedOriginalsDirectory: URL
     let retainedOriginalDirectories: [URL]
     let liveDatabaseObserver: @Sendable (URL) throws -> M4LiveDatabaseProof
-    private var operationInFlight = false
+    var operationInFlight = false
     private static let maximumResponseBytes = 28 * 1024 * 1024
     private static let maximumPackageBytes = 24 * 1024 * 1024
     private static let maximumRetainedOriginalBytes: Int64 = 64 * 1024 * 1024
@@ -68,6 +68,24 @@ public actor M4BackupService {
     }
 
     public func export(password: String) async throws -> LibraryBackupExportReceipt {
+        let exported = try await exportVerifiedEnvelope(password: password)
+        let directory = dataDirectory
+        let identity = try await Task.detached {
+            try CoreFileABI.libraryBackupIdentity(directory)
+        }.value
+        let localOriginals = try verifyExportOriginals(exported.envelope.localOriginals)
+        return LibraryBackupExportReceipt(
+            file: exported.file,
+            packageSha256: exported.packageSha256,
+            byteLength: Int64(exported.envelope.content.utf8.count),
+            identityJSON: identity,
+            localOriginals: localOriginals
+        )
+    }
+
+    func exportVerifiedEnvelope(password: String) async throws -> (
+        envelope: ExportEnvelope, packageSha256: String, file: URL
+    ) {
         let directory = dataDirectory
         let envelopeData = try await Task.detached {
             try CoreFileABI.exportLibraryReadOnly(directory, password: password)
@@ -92,18 +110,8 @@ public actor M4BackupService {
         guard digest == envelope.packageSha256 else {
             throw M4BackupFailure.packageHashMismatch
         }
-        let identity = try await Task.detached {
-            try CoreFileABI.libraryBackupIdentity(directory)
-        }.value
         let file = try cachePackage(envelope.content, sha256: digest)
-        let localOriginals = try verifyExportOriginals(envelope.localOriginals)
-        return LibraryBackupExportReceipt(
-            file: file,
-            packageSha256: digest,
-            byteLength: Int64(envelope.content.utf8.count),
-            identityJSON: identity,
-            localOriginals: localOriginals
-        )
+        return (envelope, digest, file)
     }
 
     public func inspect(
@@ -172,18 +180,7 @@ public actor M4BackupService {
         guard FileManager.default.fileExists(atPath: cachedPackage.path) else {
             throw M4BackupFailure.missingPackage
         }
-        let rollback = try await runtime.request(
-            ReaderM4.runtimeStorageBackupCreate,
-            M4RuntimeStorageBackupCreateParams()
-        ).value
-        guard Self.isBackupId(rollback.backupId),
-              Self.isSHA256(rollback.sha256),
-              Self.isSupportedBackupFormat(
-                  rollback.format, version: rollback.schemaUserVersion
-              ) else {
-            throw M4BackupFailure.invalidEnvelope
-        }
-        let liveDatabase = try await observeLiveDatabase()
+        let rollback = try await createRollbackPoint(password: password)
         let operationId = quarantineRestoredRules
             ? "quarantined-v1-\(UUID().uuidString.lowercased())"
             : UUID().uuidString.lowercased()
@@ -198,7 +195,8 @@ public actor M4BackupService {
             parentPhase: .prepared,
             failure: nil,
             resources: resources,
-            rollbackLiveDatabase: liveDatabase
+            rollbackLiveDatabase: rollback.liveDatabase,
+            rollbackKind: rollback.kind
         )
         try writeJournal(journal)
         return try await continueRestore(
@@ -215,6 +213,7 @@ public actor M4BackupService {
         guard let journal = try readJournal(), journal.requiresResume else {
             return nil
         }
+        try await reconcileDispatchedBeforeResume(journal)
         let package = cacheDirectory.appendingPathComponent(
             journal.packageSha256 + ".readerbackup"
         )
@@ -233,60 +232,6 @@ public actor M4BackupService {
         return try await Task.detached {
             try observer(directory)
         }.value
-    }
-
-    public func rollbackExplicit(
-        expectedLiveDatabase: M4LiveDatabaseProof
-    ) async throws -> M4PhysicalRollbackReceipt {
-        guard !operationInFlight else {
-            throw M4BackupFailure.journalConflict
-        }
-        operationInFlight = true
-        defer { operationInFlight = false }
-        guard var journal = try readJournal() else {
-            throw M4BackupFailure.rollbackAuthorizationRequired
-        }
-        guard journal.parentPhase == .prepared
-            || journal.parentPhase == .failed
-            || journal.parentPhase == .reconcileRequired else {
-            throw journal.rollbackLiveDatabase == nil
-                ? M4BackupFailure.rollbackAuthorizationRequired
-                : M4BackupFailure.parentHistorical
-        }
-        guard let bound = journal.rollbackLiveDatabase else {
-            throw M4BackupFailure.rollbackAuthorizationRequired
-        }
-        guard bound == expectedLiveDatabase else {
-            throw M4BackupFailure.rollbackLiveDatabaseChanged
-        }
-        let observedLiveDatabase = try await observeLiveDatabase()
-        guard observedLiveDatabase == bound else {
-            throw M4BackupFailure.rollbackLiveDatabaseChanged
-        }
-        let observedParent = try await parentStatus(journal)
-        guard observedParent.status == .missing else {
-            throw M4BackupFailure.parentHistorical
-        }
-        let result = try await runtime.request(
-            ReaderM4.runtimeStorageBackupRestore, .init(
-                backupId: journal.rollbackBackupId,
-                expectedSha256: journal.rollbackSha256
-            )
-        ).value
-        try M4PhysicalRollbackValidation.requireSuccess(
-            result,
-            backupId: journal.rollbackBackupId,
-            expectedSha256: journal.rollbackSha256
-        )
-        journal.parentPhase = .rolledBack
-        journal.failure?.recovery = nil
-        try writeJournal(journal)
-        return M4PhysicalRollbackReceipt(
-            backupId: result.backupId,
-            sha256: result.sha256,
-            revokedResourceGrants: result.revokedResourceGrants,
-            resourceEvidenceRequiringValidation: result.resourceEvidenceRequiringValidation
-        )
     }
 
     public func pendingJournal() throws -> String? {
@@ -414,7 +359,7 @@ public actor M4BackupService {
             operationId: journal.operationId,
             packageSha256: journal.packageSha256,
             status: .committedCurrent,
-            rollbackBackupId: journal.rollbackBackupId,
+            rollbackBackupId: journal.rollbackBackupId.isEmpty ? nil : journal.rollbackBackupId,
             resources: resources
         )
     }
@@ -423,6 +368,7 @@ public actor M4BackupService {
         _ initial: M4RestoreJournal, content: String, password: String
     ) async throws -> M4RestoreJournal {
         var journal = initial
+        try await reconcileDispatchedBeforeResume(journal)
         if journal.parentPhase == .rollbackRequired {
             journal = try await resolveRollbackRequired(journal)
         }
@@ -546,47 +492,6 @@ public actor M4BackupService {
         }
     }
 
-    private func resolveRollbackRequired(
-        _ initial: M4RestoreJournal
-    ) async throws -> M4RestoreJournal {
-        var journal = initial
-        let observed: M4LibraryPackageRestoreStatusData
-        do {
-            observed = try await parentStatus(journal)
-        } catch {
-            journal.failure?.recovery =
-                "Core status could not be reconciled: \(Self.describe(error))"
-            do {
-                try writeJournal(journal)
-            } catch {
-                throw M4BackupReconciliationFailure(
-                    originalError: journal.failure?.original ?? "restore failed",
-                    reconciliationError: Self.describe(error)
-                )
-            }
-            throw M4BackupReconciliationFailure(
-                originalError: journal.failure?.original ?? "restore failed",
-                reconciliationError: Self.describe(error)
-            )
-        }
-        switch observed.status {
-        case .committedCurrent:
-            journal.parentPhase = .committedCurrent
-            try writeJournal(journal)
-            return journal
-        case .committedHistorical:
-            journal.parentPhase = .committedHistorical
-            try writeJournal(journal)
-            throw M4BackupFailure.parentHistorical
-        case .missing:
-            journal.parentPhase = .rollbackBlocked
-            journal.failure?.recovery =
-                "Blocked automatic rollback for legacy journal without live DB proof"
-            try writeJournal(journal)
-            throw M4BackupFailure.rollbackAuthorizationRequired
-        }
-    }
-
     private func requireFinalCurrentParent(
         _ initial: M4RestoreJournal
     ) async throws -> M4RestoreJournal {
@@ -606,7 +511,7 @@ public actor M4BackupService {
         }
     }
 
-    private func parentStatus(
+    func parentStatus(
         _ journal: M4RestoreJournal
     ) async throws -> M4LibraryPackageRestoreStatusData {
         let data = try await runtime.request(
@@ -775,7 +680,7 @@ public actor M4BackupService {
         return (.missing, nil)
     }
 
-    private static func isSupportedBackupFormat(
+    static func isSupportedBackupFormat(
         _ format: M4RuntimeStorageBackupCreateDataFormat,
         version: M4RuntimeStorageBackupCreateDataSchemaUserVersion
     ) -> Bool {

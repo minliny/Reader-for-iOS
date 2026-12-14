@@ -38,6 +38,11 @@ struct M4RestoreResourceJournal: Codable, Sendable {
     var unavailableReason: M4RestoreUnavailableReason?
 }
 
+enum M4RollbackKind: String, Codable, Sendable {
+    case physical
+    case portable
+}
+
 struct M4RestoreJournal: Codable, Sendable {
     static let currentSchemaVersion = 1
     static let maximumOriginals = 10_000
@@ -53,6 +58,10 @@ struct M4RestoreJournal: Codable, Sendable {
     var failure: M4RestoreFailureRecord?
     var resources: [M4RestoreResourceJournal]
     var rollbackLiveDatabase: M4LiveDatabaseProof?
+    var rollbackKind: M4RollbackKind?
+    var rollbackDispatched: Bool?
+    var rollbackOperationId: String?
+    var rollbackDispatchLiveDatabase: M4LiveDatabaseProof?
 
     init(
         schemaVersion: Int,
@@ -65,7 +74,11 @@ struct M4RestoreJournal: Codable, Sendable {
         parentPhase: M4RestoreParentPhase,
         failure: M4RestoreFailureRecord?,
         resources: [M4RestoreResourceJournal],
-        rollbackLiveDatabase: M4LiveDatabaseProof? = nil
+        rollbackLiveDatabase: M4LiveDatabaseProof? = nil,
+        rollbackKind: M4RollbackKind? = nil,
+        rollbackDispatched: Bool? = nil,
+        rollbackOperationId: String? = nil,
+        rollbackDispatchLiveDatabase: M4LiveDatabaseProof? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.operationId = operationId
@@ -78,9 +91,22 @@ struct M4RestoreJournal: Codable, Sendable {
         self.failure = failure
         self.resources = resources
         self.rollbackLiveDatabase = rollbackLiveDatabase
+        self.rollbackKind = rollbackKind
+        self.rollbackDispatched = rollbackDispatched
+        self.rollbackOperationId = rollbackOperationId
+        self.rollbackDispatchLiveDatabase = rollbackDispatchLiveDatabase
+    }
+
+    var effectiveRollbackKind: M4RollbackKind {
+        rollbackKind ?? (rollbackBackupId.isEmpty ? .portable : .physical)
     }
 
     var requiresResume: Bool {
+        if rollbackDispatched == true,
+           parentPhase != .rolledBack,
+           parentPhase != .committedHistorical {
+            return true
+        }
         switch parentPhase {
         case .prepared, .reconcileRequired, .rollbackRequired:
             return true

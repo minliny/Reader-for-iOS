@@ -19,6 +19,17 @@ public struct M4LiveDatabaseProof: Codable, Sendable, Equatable {
         self.writerInstanceId = writerInstanceId
         self.writeGeneration = writeGeneration
     }
+
+    /// Protocol wire representation for Core backup restore and status RPCs.
+    public var runtimeProof: M4RuntimeStorageLiveDatabaseProof {
+        M4RuntimeStorageLiveDatabaseProof(
+            schemaVersion: 1,
+            databaseIdentity: databaseIdentity,
+            libraryId: libraryId,
+            writerInstanceId: writerInstanceId,
+            writeGeneration: writeGeneration
+        )
+    }
 }
 
 public struct M4PhysicalRollbackReceipt: Sendable, Equatable {
@@ -54,14 +65,43 @@ public enum M4LiveDatabaseObserver {
         let payload = try JSONDecoder().decode(
             LiveDatabaseProofPayload.self, from: Data(proofJSON.utf8)
         )
-        guard payload.schemaVersion == 1,
-              let databaseIdentity = payload.databaseIdentity,
+        return try validateFields(
+            schemaVersion: payload.schemaVersion,
+            databaseIdentity: payload.databaseIdentity,
+            libraryId: payload.libraryId,
+            writerInstanceId: payload.writerInstanceId,
+            writeGeneration: payload.writeGeneration
+        )
+    }
+
+    /// Validates a protocol live-database proof returned by Core RPCs.
+    public static func validate(
+        _ proof: M4RuntimeStorageLiveDatabaseProof
+    ) throws -> M4LiveDatabaseProof {
+        try validateFields(
+            schemaVersion: Int(proof.schemaVersion),
+            databaseIdentity: proof.databaseIdentity,
+            libraryId: proof.libraryId,
+            writerInstanceId: proof.writerInstanceId,
+            writeGeneration: proof.writeGeneration
+        )
+    }
+
+    private static func validateFields(
+        schemaVersion: Int,
+        databaseIdentity: String?,
+        libraryId: String?,
+        writerInstanceId: String?,
+        writeGeneration: String?
+    ) throws -> M4LiveDatabaseProof {
+        guard schemaVersion == 1,
+              let databaseIdentity,
               isHex(databaseIdentity, count: 64),
-              let libraryId = payload.libraryId,
+              let libraryId,
               isHex(libraryId, count: 32),
-              let writerInstanceId = payload.writerInstanceId,
+              let writerInstanceId,
               isHex(writerInstanceId, count: 64),
-              let writeGeneration = payload.writeGeneration,
+              let writeGeneration,
               isValidWriteGeneration(writeGeneration) else {
             throw M4BackupFailure.rollbackAuthorizationRequired
         }
