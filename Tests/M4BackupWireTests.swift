@@ -6,9 +6,11 @@ import XCTest
 @MainActor
 final class M4BackupWireTests: XCTestCase {
     func testPhysicalRollbackRequiresRestoredTrueAndExactIdentity() throws {
+        let operationId = "op-\(UUID().uuidString.lowercased())"
         let backupId = String(repeating: "a", count: 32)
         let sha256 = String(repeating: "b", count: 64)
         func result(
+            operationId: String = operationId,
             restored: Bool = true,
             backupId: String,
             sha256: String,
@@ -16,6 +18,7 @@ final class M4BackupWireTests: XCTestCase {
             schemaUserVersion: M4RuntimeStorageBackupRestoreDataSchemaUserVersion = .v50
         ) -> M4RuntimeStorageBackupRestoreData {
             .init(
+                operationId: operationId,
                 backupId: backupId,
                 sha256: sha256,
                 format: format,
@@ -27,9 +30,18 @@ final class M4BackupWireTests: XCTestCase {
         }
         XCTAssertNoThrow(try M4PhysicalRollbackValidation.requireSuccess(
             result(backupId: backupId, sha256: sha256),
+            operationId: operationId,
             backupId: backupId,
             expectedSha256: sha256
         ))
+        XCTAssertThrowsError(try M4PhysicalRollbackValidation.requireSuccess(
+            result(operationId: "other-op", backupId: backupId, sha256: sha256),
+            operationId: operationId,
+            backupId: backupId,
+            expectedSha256: sha256
+        )) {
+            XCTAssertEqual($0 as? M4BackupFailure, .physicalRollbackResultInvalid)
+        }
         for (format, version) in [
             (M4RuntimeStorageBackupRestoreDataFormat.library47, M4RuntimeStorageBackupRestoreDataSchemaUserVersion.v47),
             (.library48, .v48),

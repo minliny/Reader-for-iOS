@@ -1,3 +1,4 @@
+import ReaderDesign
 import ReaderHost
 import SwiftUI
 import UniformTypeIdentifiers
@@ -30,9 +31,17 @@ struct M4BackupPackageBindingState: Equatable {
     var originals: [LibraryBackupLocalOriginal] = []
     var selection = M4BackupOriginalSelection()
     var restoreReceipt: LibraryRestoreReceipt?
+    var pendingOperation: String?
+    var pendingDecision: M4RollbackRecoveryPending?
+    var pendingConfirmationGeneration: Int?
+    private(set) var confirmationGeneration = 0
 
     var canRestore: Bool {
         selectedPackage != nil && preview != nil
+    }
+
+    var hasPendingOperation: Bool {
+        pendingOperation != nil
     }
 
     mutating func selectPackage(_ url: URL?) {
@@ -77,6 +86,162 @@ struct M4BackupPackageBindingState: Equatable {
         originals = []
         selection = M4BackupOriginalSelection()
     }
+
+    mutating func applyReconciliation(
+        _ outcome: M4RollbackRecoveryOutcome,
+        pendingOperation: String?
+    ) {
+        self.pendingOperation = pendingOperation
+        pendingConfirmationGeneration = nil
+        switch outcome {
+        case .none:
+            if pendingDecision?.reason != .liveDatabaseChanged {
+                pendingDecision = nil
+            }
+        case .rolledBack:
+            pendingDecision = nil
+            restoreReceipt = nil
+        case .pendingDecision(let pending):
+            pendingDecision = pending
+        }
+    }
+
+    mutating func failReconciliation(pendingOperation: String?) {
+        self.pendingOperation = pendingOperation
+        pendingConfirmationGeneration = nil
+    }
+
+    mutating func beginExplicitRollbackConfirmation() -> Int? {
+        guard let pendingDecision, pendingDecision.canExplicitRollback else {
+            return nil
+        }
+        confirmationGeneration += 1
+        pendingConfirmationGeneration = confirmationGeneration
+        return confirmationGeneration
+    }
+
+    mutating func cancelExplicitRollbackConfirmation() {
+        pendingConfirmationGeneration = nil
+    }
+
+    mutating func consumeExplicitRollbackConfirmation(generation: Int) -> Bool {
+        guard pendingConfirmationGeneration == generation,
+              let pendingDecision,
+              pendingDecision.canExplicitRollback else {
+            return false
+        }
+        pendingConfirmationGeneration = nil
+        return true
+    }
+
+    mutating func applyExplicitRollback(
+        _ result: M4ExplicitRollbackResult,
+        pendingOperation: String?
+    ) {
+        self.pendingOperation = pendingOperation
+        pendingConfirmationGeneration = nil
+        switch result {
+        case .rolledBack:
+            pendingDecision = nil
+            restoreReceipt = nil
+        case .staleLiveDatabase(let pending):
+            pendingDecision = pending
+        }
+    }
+
+    mutating func applyAbandonPendingRollback(
+        _ outcome: M4RollbackRecoveryOutcome,
+        pendingOperation: String?
+    ) {
+        self.pendingOperation = pendingOperation
+        pendingConfirmationGeneration = nil
+        switch outcome {
+        case .none, .rolledBack:
+            pendingDecision = nil
+            restoreReceipt = nil
+        case .pendingDecision(let pending):
+            pendingDecision = pending
+        }
+    }
+
+    func pageState(
+        exported: LibraryBackupExportReceipt?,
+        message: String?,
+        isBusy: Bool
+    ) -> M4BackupSettingsPageUiState {
+        M4BackupSettingsPageUiState(
+            packageName: selectedPackage?.lastPathComponent,
+            exported: exported.map {
+                M4BackupExportUiState(
+                    packageSha256: $0.packageSha256,
+                    verifiedOriginalCount: $0.verifiedOriginalCount,
+                    verifiedOriginalByteLength: $0.verifiedOriginalByteLength,
+                    missingOriginalCount: $0.missingOriginalCount,
+                    unavailableOriginalCount: $0.unavailableOriginalCount,
+                    invalidOriginalCount: $0.invalidOriginalCount,
+                    missingDescriptorCount: $0.missingDescriptorCount
+                )
+            },
+            preview: preview,
+            originals: originals.map {
+                M4BackupOriginalUiState(
+                    bookId: $0.bookId,
+                    fileName: $0.original?.fileName,
+                    sourceFormat: $0.original?.sourceFormat,
+                    byteLength: $0.original?.byteLength,
+                    sha256: $0.original?.sha256,
+                    state: M4BackupOriginalStateUiState(rawValue: $0.state.rawValue)
+                        ?? .invalid,
+                    verifiedByteLength: $0.verifiedBytes?.byteLength,
+                    verifiedSha256: $0.verifiedBytes?.sha256,
+                    selectedFileName: selection.file(for: $0.bookId)?.lastPathComponent
+                )
+            },
+            restoreReceipt: restoreReceipt.map {
+                M4BackupRestoreReceiptUiState(
+                    status: Self.receiptLabel($0.status),
+                    finalizedCount: $0.finalizedResourceCount,
+                    unavailableCount: $0.unavailableResourceCount,
+                    resources: $0.resources.map {
+                        M4BackupRestoreResourceUiState(
+                            bookId: $0.bookId,
+                            status: Self.resourceLabel($0.status)
+                        )
+                    }
+                )
+            },
+            pendingDecision: pendingDecision.map {
+                M4BackupPendingDecisionUiState(
+                    reason: M4BackupPendingDecisionReasonUiState(rawValue: $0.reason.rawValue)
+                        ?? .dispatchedUnknown,
+                    message: $0.message,
+                    canExplicitRollback: $0.canExplicitRollback,
+                    canKeepCurrentLibrary: $0.canKeepCurrentLibrary
+                )
+            },
+            message: message,
+            hasPendingOperation: hasPendingOperation,
+            canRestore: canRestore,
+            isBusy: isBusy
+        )
+    }
+
+    private static func receiptLabel(_ status: LibraryRestoreReceiptStatus) -> String {
+        switch status {
+        case .committedCurrent: return "committedCurrent"
+        case .committedHistorical: return "committedHistorical（非当前成功恢复）"
+        }
+    }
+
+    private static func resourceLabel(_ status: LibraryRestoreResourceStatus) -> String {
+        switch status {
+        case .finalized: return "finalized（已收口）"
+        case .unincluded: return "unincluded（未包含/未选择原书）"
+        case .missingDescriptor: return "missingDescriptor（缺少原书描述）"
+        case .unavailableTarget: return "unavailableTarget（目标不可用）"
+        case .rolledBack: return "rolledBack（已回滚）"
+        }
+    }
 }
 
 struct M4BackupSettingsScreen: View {
@@ -88,7 +253,7 @@ struct M4BackupSettingsScreen: View {
     @State private var message: String?
     @State private var importing = false
     @State private var sharing = false
-    @State private var pendingOperation: String?
+    @State private var confirmation: ReaderConfirmation?
     @State private var busy = false
 
     var body: some View {
@@ -119,65 +284,44 @@ struct M4BackupSettingsScreen: View {
         .sheet(isPresented: $sharing) {
             if let file = exported?.file { ReaderSystemShareSheet(file: file) }
         }
-        .task {
-            pendingOperation = try? await service.pendingJournal()
-            if pendingOperation != nil {
-                message = "检测到一项未收口的恢复操作，请输入原密码后继续。"
+        .readerConfirmation($confirmation) { expected in
+            guard !busy,
+                  binding.consumeExplicitRollbackConfirmation(generation: expected) else {
+                return
             }
+            confirmation = nil
+            busy = true
+            Task {
+                defer { busy = false }
+                await confirmExplicitRollback()
+            }
+        }
+        .onChange(of: confirmation) { _, next in
+            if next == nil {
+                binding.cancelExplicitRollbackConfirmation()
+            }
+        }
+        .task {
+            guard !busy else { return }
+            busy = true
+            defer { busy = false }
+            await reconcilePendingState(preserveMessage: false)
         }
     }
 
     private var pageState: M4BackupSettingsPageUiState {
-        M4BackupSettingsPageUiState(
-            packageName: binding.selectedPackage?.lastPathComponent,
-            exported: exported.map {
-                M4BackupExportUiState(
-                    packageSha256: $0.packageSha256,
-                    verifiedOriginalCount: $0.verifiedOriginalCount,
-                    verifiedOriginalByteLength: $0.verifiedOriginalByteLength,
-                    missingOriginalCount: $0.missingOriginalCount,
-                    unavailableOriginalCount: $0.unavailableOriginalCount,
-                    invalidOriginalCount: $0.invalidOriginalCount,
-                    missingDescriptorCount: $0.missingDescriptorCount
-                )
-            },
-            preview: binding.preview,
-            originals: binding.originals.map {
-                M4BackupOriginalUiState(
-                    bookId: $0.bookId,
-                    fileName: $0.original?.fileName,
-                    sourceFormat: $0.original?.sourceFormat,
-                    byteLength: $0.original?.byteLength,
-                    sha256: $0.original?.sha256,
-                    state: M4BackupOriginalStateUiState(rawValue: $0.state.rawValue)
-                        ?? .invalid,
-                    verifiedByteLength: $0.verifiedBytes?.byteLength,
-                    verifiedSha256: $0.verifiedBytes?.sha256,
-                    selectedFileName: binding.selection.file(for: $0.bookId)?.lastPathComponent
-                )
-            },
-            restoreReceipt: binding.restoreReceipt.map {
-                M4BackupRestoreReceiptUiState(
-                    status: receiptLabel($0.status),
-                    finalizedCount: $0.finalizedResourceCount,
-                    unavailableCount: $0.unavailableResourceCount,
-                    resources: $0.resources.map {
-                        M4BackupRestoreResourceUiState(
-                            bookId: $0.bookId,
-                            status: resourceLabel($0.status)
-                        )
-                    }
-                )
-            },
-            message: message,
-            hasPendingOperation: pendingOperation != nil,
-            canRestore: binding.canRestore,
-            isBusy: busy
-        )
+        binding.pageState(exported: exported, message: message, isBusy: busy)
     }
 
     private func handle(_ intent: M4BackupSettingsPageIntent) {
         switch intent {
+        case .refresh:
+            guard !busy else { return }
+            busy = true
+            Task {
+                defer { busy = false }
+                await reconcilePendingState(preserveMessage: false)
+            }
         case .export(let password):
             guard !busy else { return }
             busy = true
@@ -215,6 +359,24 @@ struct M4BackupSettingsScreen: View {
                 defer { busy = false }
                 await resume(password: password)
             }
+        case .requestExplicitRollback:
+            guard !busy,
+                  let generation = binding.beginExplicitRollbackConfirmation() else { return }
+            confirmation = ReaderConfirmation(
+                title: "确认重新观察并回滚",
+                message: "系统将重新观察当前书库并回滚到备份点，备份之后的更改将被丢弃。",
+                confirmTitle: "丢弃更改并回滚",
+                generation: generation,
+                isDestructive: true,
+                confirmAccessibilityIdentifier: "m4-backup-confirm-explicit-rollback"
+            )
+        case .keepCurrentLibrary:
+            guard !busy else { return }
+            busy = true
+            Task {
+                defer { busy = false }
+                await keepCurrentLibrary()
+            }
         case .share:
             guard !busy else { return }
             sharing = true
@@ -226,6 +388,52 @@ struct M4BackupSettingsScreen: View {
             guard !busy else { return }
             binding.selection.remove(bookId: bookId)
         }
+    }
+
+    private func reconcilePendingState(preserveMessage: Bool) async {
+        do {
+            let outcome = try await service.reconcilePendingRollback()
+            let pendingOp = try? await service.pendingJournal()
+            binding.applyReconciliation(outcome, pendingOperation: pendingOp)
+            confirmation = nil
+            if !preserveMessage {
+                message = outcomeMessage(outcome, pendingOperation: pendingOp)
+            }
+        } catch {
+            let pendingOp = try? await service.pendingJournal()
+            binding.failReconciliation(pendingOperation: pendingOp)
+            if !preserveMessage {
+                message = "核对回滚状态失败：\(describe(error))"
+            }
+        }
+    }
+
+    private func outcomeMessage(
+        _ outcome: M4RollbackRecoveryOutcome,
+        pendingOperation: String?,
+        keepLibraryOnNone: Bool = false
+    ) -> String? {
+        switch outcome {
+        case .none:
+            if keepLibraryOnNone {
+                return "已保留当前书库并清理阻塞记录，物理备份仍保留。"
+            }
+            if let decision = binding.pendingDecision, decision.reason == .liveDatabaseChanged {
+                return decision.message
+            }
+            return pendingOperation == nil
+                ? nil
+                : "检测到一项未收口的恢复操作，请输入原密码后继续。"
+        case .rolledBack:
+            return "已核对上次物理回滚已完成，书库已恢复到备份点。"
+        case .pendingDecision(let pending):
+            return pending.message
+        }
+    }
+
+    private func handleFailure(_ error: Error, prefix: String) async {
+        await reconcilePendingState(preserveMessage: true)
+        message = "\(prefix)：\(describe(error))"
     }
 
     private func export(_ password: String) async {
@@ -266,14 +474,13 @@ struct M4BackupSettingsScreen: View {
                 originals: binding.selection.originals()
             )
             binding.applyRestore(receipt)
-            pendingOperation = try? await service.pendingJournal()
+            await reconcilePendingState(preserveMessage: true)
             message = receipt.status == .committedCurrent
                 ? "恢复已提交；逐本原书状态见回执。"
                 : "恢复已提交为历史状态，需要冷启核对。"
         } catch {
             binding.failRestore(error)
-            pendingOperation = try? await service.pendingJournal()
-            message = "恢复失败：\(describe(error))"
+            await handleFailure(error, prefix: "恢复失败")
         }
     }
 
@@ -281,11 +488,40 @@ struct M4BackupSettingsScreen: View {
         do {
             let receipt = try await service.resumePending(password: password)
             binding.restoreReceipt = receipt
+            await reconcilePendingState(preserveMessage: true)
             message = receipt == nil ? "没有需要继续的恢复操作。" : "未收口恢复已继续并完成核对。"
-            pendingOperation = try? await service.pendingJournal()
         } catch {
-            pendingOperation = try? await service.pendingJournal()
-            message = "继续恢复失败：\(describe(error))"
+            await handleFailure(error, prefix: "继续恢复失败")
+        }
+    }
+
+    private func confirmExplicitRollback() async {
+        do {
+            let proof = try await service.observeLiveDatabase()
+            let result = try await service.attemptExplicitRollback(expectedLiveDatabase: proof)
+            let pendingOp = try? await service.pendingJournal()
+            binding.applyExplicitRollback(result, pendingOperation: pendingOp)
+            confirmation = nil
+            switch result {
+            case .rolledBack(let receipt):
+                message = "物理回滚已完成，书库已恢复到备份点（\(receipt.backupId)）。"
+            case .staleLiveDatabase(let pending):
+                message = pending.message
+            }
+        } catch {
+            await handleFailure(error, prefix: "执行物理回滚失败")
+        }
+    }
+
+    private func keepCurrentLibrary() async {
+        do {
+            let outcome = try await service.abandonPendingRollback()
+            let pendingOp = try? await service.pendingJournal()
+            binding.applyAbandonPendingRollback(outcome, pendingOperation: pendingOp)
+            confirmation = nil
+            message = outcomeMessage(outcome, pendingOperation: pendingOp, keepLibraryOnNone: true)
+        } catch {
+            await handleFailure(error, prefix: "保留当前书库失败")
         }
     }
 
@@ -295,22 +531,5 @@ struct M4BackupSettingsScreen: View {
             return description
         }
         return String(describing: error)
-    }
-
-    private func receiptLabel(_ status: LibraryRestoreReceiptStatus) -> String {
-        switch status {
-        case .committedCurrent: return "committedCurrent"
-        case .committedHistorical: return "committedHistorical（非当前成功恢复）"
-        }
-    }
-
-    private func resourceLabel(_ status: LibraryRestoreResourceStatus) -> String {
-        switch status {
-        case .finalized: return "finalized（已收口）"
-        case .unincluded: return "unincluded（未包含/未选择原书）"
-        case .missingDescriptor: return "missingDescriptor（缺少原书描述）"
-        case .unavailableTarget: return "unavailableTarget（目标不可用）"
-        case .rolledBack: return "rolledBack（已回滚）"
-        }
     }
 }

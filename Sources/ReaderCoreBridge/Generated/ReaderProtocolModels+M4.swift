@@ -1,8 +1,8 @@
 // GENERATED FILE — DO NOT EDIT.
 // Generator: scripts/generate-protocol-bindings.mjs
 // Inputs and SHA-256 fingerprints:
-//   protocol/reader-command.schema.json  17f5aa36744c079ded5d999c84218908e4bc1a67c222f326c369dd645cac74fb
-//   protocol/reader-event.schema.json  3d32f95f2835f8fc1a45a68541284abf2a055ab7724765ec4bca3084a85af89e
+//   protocol/reader-command.schema.json  359671c6a466fbb427cf2a9c7727bd429aba31a57f5e5eeb7fff959c539765a7
+//   protocol/reader-event.schema.json  71f92173f23d32147e7e8a7a3df5479dc1e81bfd223683d5cad6392e4861623f
 //   protocol/reader-runtime-config.schema.json  25a1d92ed101ee6710c23577a4e560f3e2af07f0edf811600d95d7ef538c5239
 //   protocol/reader-m2-bindings.schema.json  c0b186444af2c1e8facaa385f27393d66e6a573be1d1399ba86831be93b339aa
 //   protocol/reader-m2-host.schema.json  f74615cd4fa59a1d5b284f36cc958fa05c55432e9d9d773a1540c2114de4ea98
@@ -15,7 +15,7 @@
 //   protocol/reader-m3-manga.schema.json  6b4f2724126b1beddd69192908ee690aca37f2b9775d2297c98fcabb49d115a7
 //   protocol/reader-m3-speech.schema.json  2b4f58a59c1329782fa90bd271217d2187a292171577cc9cb89cac1dbc54fed4
 //   protocol/reader-m3-reading-entry.schema.json  cb9f04605baf3975d109703c32da3e955aed6957d0f481757645be7a1691641e
-//   protocol/reader-m4-bindings.schema.json  04efa843744517f9f71d53804deb0a7ed908f3ac1f70fa4f0190875ce5c2066d
+//   protocol/reader-m4-bindings.schema.json  bb78c962b91c0a02fae8ceef042595650c739f6fc96a0f57cffedfb3b8a5c60f
 // Module: ReaderCoreClient / Generated. Types are Codable + Sendable so a
 // host can hand them between its own queues without shared mutable state.
 
@@ -30,6 +30,7 @@ public enum ReaderM4 {
     public static let libraryResourceRestorePersist = ReaderRPC<M4LibraryResourceRestorePersistParams, M4LibraryResourceRestoreData>(method: .libraryResourceRestorePersist)
     public static let runtimeStorageBackupCreate = ReaderRPC<M4RuntimeStorageBackupCreateParams, M4RuntimeStorageBackupCreateData>(method: .runtimeStorageBackupCreate)
     public static let runtimeStorageBackupRestore = ReaderRPC<M4RuntimeStorageBackupRestoreParams, M4RuntimeStorageBackupRestoreData>(method: .runtimeStorageBackupRestore)
+    public static let runtimeStorageBackupRestoreStatus = ReaderRPC<M4RuntimeStorageBackupRestoreStatusParams, M4RuntimeStorageBackupRestoreStatusData>(method: .runtimeStorageBackupRestoreStatus)
 }
 
 public struct M4LibraryPackageExportParams: Codable, Sendable {
@@ -481,13 +482,15 @@ public struct M4RuntimeStorageBackupCreateData: Codable, Sendable {
     public let format: M4RuntimeStorageBackupCreateDataFormat
     public let schemaUserVersion: M4RuntimeStorageBackupCreateDataSchemaUserVersion
     public let bytes: Int64
+    public let liveProof: M4RuntimeStorageLiveDatabaseProof
 
-    public init(backupId: String, sha256: String, format: M4RuntimeStorageBackupCreateDataFormat, schemaUserVersion: M4RuntimeStorageBackupCreateDataSchemaUserVersion, bytes: Int64) {
+    public init(backupId: String, sha256: String, format: M4RuntimeStorageBackupCreateDataFormat, schemaUserVersion: M4RuntimeStorageBackupCreateDataSchemaUserVersion, bytes: Int64, liveProof: M4RuntimeStorageLiveDatabaseProof) {
         self.backupId = backupId
         self.sha256 = sha256
         self.format = format
         self.schemaUserVersion = schemaUserVersion
         self.bytes = bytes
+        self.liveProof = liveProof
     }
 }
 
@@ -506,17 +509,38 @@ public enum M4RuntimeStorageBackupCreateDataSchemaUserVersion: Int64, Codable, S
     case v50 = 50
 }
 
+public struct M4RuntimeStorageLiveDatabaseProof: Codable, Sendable {
+    public let schemaVersion: Int64
+    public let databaseIdentity: String
+    public let libraryId: String
+    public let writerInstanceId: String
+    public let writeGeneration: String
+
+    public init(schemaVersion: Int64, databaseIdentity: String, libraryId: String, writerInstanceId: String, writeGeneration: String) {
+        self.schemaVersion = schemaVersion
+        self.databaseIdentity = databaseIdentity
+        self.libraryId = libraryId
+        self.writerInstanceId = writerInstanceId
+        self.writeGeneration = writeGeneration
+    }
+}
+
 public struct M4RuntimeStorageBackupRestoreParams: Codable, Sendable {
+    public let operationId: String
     public let backupId: String
     public let expectedSha256: String
+    public let expectedLiveProof: M4RuntimeStorageLiveDatabaseProof
 
-    public init(backupId: String, expectedSha256: String) {
+    public init(operationId: String, backupId: String, expectedSha256: String, expectedLiveProof: M4RuntimeStorageLiveDatabaseProof) {
+        self.operationId = operationId
         self.backupId = backupId
         self.expectedSha256 = expectedSha256
+        self.expectedLiveProof = expectedLiveProof
     }
 }
 
 public struct M4RuntimeStorageBackupRestoreData: Codable, Sendable {
+    public let operationId: String
     public let backupId: String
     public let sha256: String
     public let format: M4RuntimeStorageBackupRestoreDataFormat
@@ -525,7 +549,8 @@ public struct M4RuntimeStorageBackupRestoreData: Codable, Sendable {
     public let revokedResourceGrants: Int64
     public let resourceEvidenceRequiringValidation: Int64
 
-    public init(backupId: String, sha256: String, format: M4RuntimeStorageBackupRestoreDataFormat, schemaUserVersion: M4RuntimeStorageBackupRestoreDataSchemaUserVersion, restored: Bool, revokedResourceGrants: Int64, resourceEvidenceRequiringValidation: Int64) {
+    public init(operationId: String, backupId: String, sha256: String, format: M4RuntimeStorageBackupRestoreDataFormat, schemaUserVersion: M4RuntimeStorageBackupRestoreDataSchemaUserVersion, restored: Bool, revokedResourceGrants: Int64, resourceEvidenceRequiringValidation: Int64) {
+        self.operationId = operationId
         self.backupId = backupId
         self.sha256 = sha256
         self.format = format
@@ -545,6 +570,77 @@ public enum M4RuntimeStorageBackupRestoreDataFormat: String, Codable, Sendable, 
 }
 
 public enum M4RuntimeStorageBackupRestoreDataSchemaUserVersion: Int64, Codable, Sendable, CaseIterable {
+    case v47 = 47
+    case v48 = 48
+    case v49 = 49
+    case v50 = 50
+}
+
+public struct M4RuntimeStorageBackupRestoreStatusParams: Codable, Sendable {
+    public let operationId: String
+    public let expectedLiveProof: M4RuntimeStorageLiveDatabaseProof?
+
+    public init(operationId: String, expectedLiveProof: M4RuntimeStorageLiveDatabaseProof? = nil) {
+        self.operationId = operationId
+        self.expectedLiveProof = expectedLiveProof
+    }
+}
+
+public struct M4RuntimeStorageBackupRestoreStatusData: Codable, Sendable {
+    public let operationId: String
+    public let status: M4RuntimeStorageBackupRestoreStatusDataStatus
+    public let liveProof: M4RuntimeStorageLiveDatabaseProof?
+    public let receipt: M4RuntimeStorageBackupRestoreReceipt?
+
+    public init(operationId: String, status: M4RuntimeStorageBackupRestoreStatusDataStatus, liveProof: M4RuntimeStorageLiveDatabaseProof? = nil, receipt: M4RuntimeStorageBackupRestoreReceipt? = nil) {
+        self.operationId = operationId
+        self.status = status
+        self.liveProof = liveProof
+        self.receipt = receipt
+    }
+}
+
+/// Wire values of M4RuntimeStorageBackupRestoreStatusDataStatus.
+public enum M4RuntimeStorageBackupRestoreStatusDataStatus: String, Codable, Sendable, CaseIterable {
+    case current = "current"
+    case historical = "historical"
+    case notCommitted = "notCommitted"
+    case unknown = "unknown"
+}
+
+public struct M4RuntimeStorageBackupRestoreReceipt: Codable, Sendable {
+    public let backupId: String
+    public let sha256: String
+    public let format: M4RuntimeStorageBackupRestoreReceiptFormat
+    public let schemaUserVersion: M4RuntimeStorageBackupRestoreReceiptSchemaUserVersion
+    public let revokedResourceGrants: Int64
+    public let resourceEvidenceRequiringValidation: Int64
+    public let committedLibraryId: String
+    public let committedWriterInstanceId: String
+    public let committedAt: Int64
+
+    public init(backupId: String, sha256: String, format: M4RuntimeStorageBackupRestoreReceiptFormat, schemaUserVersion: M4RuntimeStorageBackupRestoreReceiptSchemaUserVersion, revokedResourceGrants: Int64, resourceEvidenceRequiringValidation: Int64, committedLibraryId: String, committedWriterInstanceId: String, committedAt: Int64) {
+        self.backupId = backupId
+        self.sha256 = sha256
+        self.format = format
+        self.schemaUserVersion = schemaUserVersion
+        self.revokedResourceGrants = revokedResourceGrants
+        self.resourceEvidenceRequiringValidation = resourceEvidenceRequiringValidation
+        self.committedLibraryId = committedLibraryId
+        self.committedWriterInstanceId = committedWriterInstanceId
+        self.committedAt = committedAt
+    }
+}
+
+/// Wire values of M4RuntimeStorageBackupRestoreReceiptFormat.
+public enum M4RuntimeStorageBackupRestoreReceiptFormat: String, Codable, Sendable, CaseIterable {
+    case library47 = "library47"
+    case library48 = "library48"
+    case library49 = "library49"
+    case library50 = "library50"
+}
+
+public enum M4RuntimeStorageBackupRestoreReceiptSchemaUserVersion: Int64, Codable, Sendable, CaseIterable {
     case v47 = 47
     case v48 = 48
     case v49 = 49

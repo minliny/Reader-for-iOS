@@ -304,12 +304,19 @@ final class M4BackupTests: XCTestCase {
         _ = try await importFixture(second, runtime: library.runtime, root: root)
         let shelfCountBeforeRestore = try await shelfIDs(library).count
         XCTAssertEqual(shelfCountBeforeRestore, 2)
+        let currentProof = try M4LiveDatabaseObserver.observe(dataDirectory: library.dataDirectory)
+        let opId = "test06-rollback-\(UUID().uuidString.lowercased())"
         let restored = try await library.runtime.request(
             ReaderM4.runtimeStorageBackupRestore,
-            .init(backupId: backup.backupId, expectedSha256: backup.sha256)
+            .init(
+                operationId: opId,
+                backupId: backup.backupId,
+                expectedSha256: backup.sha256,
+                expectedLiveProof: currentProof.runtimeProof
+            )
         ).value
         try M4PhysicalRollbackValidation.requireSuccess(
-            restored, backupId: backup.backupId,
+            restored, operationId: opId, backupId: backup.backupId,
             expectedSha256: backup.sha256
         )
         XCTAssertTrue(restored.restored)
