@@ -1,18 +1,14 @@
 {
   "pins": {
-    "core": "84a47a688c0725dec84fd42c8a97948aa4a7861d",
-    "ui": "ffd00159d3999cec3925a650d9169a479a350ea8",
-    "harmony": "756a705881bb05725ff157491c3741c5d00417ec"
+    "core": "50d684de1bf90221a2d2175871a898020222bedb",
+    "ui": "c5f04552fd0c506d631b0a2adb8e217d11e20b57",
+    "harmony": "93b9d6f985adca52900a44cb1914233c3823a2e6"
   },
-  "harmonyPairedCore": "7b9410da636e0589683396ffa0f9cb926132f7e5",
-  "harmonyDependencySHA256": "3e143732de56fdf2ee7dc7f6fa356fb6519f28b013503ac2c483337b61c9a1c7",
+  "harmonyPairedCore": "50d684de1bf90221a2d2175871a898020222bedb",
+  "harmonyDependencySHA256": "f2d32a97c3afffa4e55a5d203386146b28fd0b4dbba49c796b62fabdb9abc424",
   "uiManifestSHA256": "f5a9b8866070e7a9537e3c99e9a6efbde226db01d0752375559713bfd7b61b5a",
-  "harmonyDependencyCoreDrift": {
-    "declared": "7b9410da636e0589683396ffa0f9cb926132f7e5",
-    "pinned": "84a47a688c0725dec84fd42c8a97948aa4a7861d"
-  },
   "authoritySHA256": {
-    "protocol/reader-command.schema.json": "359671c6a466fbb427cf2a9c7727bd429aba31a57f5e5eeb7fff959c539765a7",
+    "protocol/reader-command.schema.json": "f2a209b664bc3bba1c8888377648088a92c7af9ea4a54942a6b0122c07e0c4e9",
     "protocol/reader-event.schema.json": "71f92173f23d32147e7e8a7a3df5479dc1e81bfd223683d5cad6392e4861623f",
     "protocol/reader-runtime-config.schema.json": "25a1d92ed101ee6710c23577a4e560f3e2af07f0edf811600d95d7ef538c5239",
     "protocol/reader-m2-bindings.schema.json": "c0b186444af2c1e8facaa385f27393d66e6a573be1d1399ba86831be93b339aa",
@@ -303,31 +299,31 @@
     },
     "Sources/ReaderCoreBridge/Generated/ReaderProtocolModels+CommandParams.swift": {
       "source": "bindings/ios/Sources/ReaderCoreClient/Generated/ReaderProtocolModels+CommandParams.swift",
-      "sha256": "4c687a1afd50507fbeaa8be77b66f34fcad2bc9edd40d8376a0700757945c2d3"
+      "sha256": "0471027e5b42020d29c71f5c3a39be9fe0a493ec2f3d3a9e846e6c37f11fb6e7"
     },
     "Sources/ReaderCoreBridge/Generated/ReaderProtocolModels+M1.swift": {
       "source": "bindings/ios/Sources/ReaderCoreClient/Generated/ReaderProtocolModels+M1.swift",
-      "sha256": "629b68818133bc6dad4cf79c391c56bddca16c796952d1496104b693f91aef4b"
+      "sha256": "fca30cb4b35b377451b03c77b3e491fd09834dcb7d1b0805a2fe8cf2950b12c4"
     },
     "Sources/ReaderCoreBridge/Generated/ReaderProtocolModels+M2.swift": {
       "source": "bindings/ios/Sources/ReaderCoreClient/Generated/ReaderProtocolModels+M2.swift",
-      "sha256": "9fa30c252799b1903e744028956937a9b2a0b388db693ba17a7991d41df26288"
+      "sha256": "6bdc7782f699a68492cdb321745b597ef03770dfd7229a771b5edf2a4c31c421"
     },
     "Sources/ReaderCoreBridge/Generated/ReaderProtocolModels+M2Models.swift": {
       "source": "bindings/ios/Sources/ReaderCoreClient/Generated/ReaderProtocolModels+M2Models.swift",
-      "sha256": "a25fcf7e07dd193744495c47733fd4872659111214bafb1326b3c0b412a783df"
+      "sha256": "be2f1c1afa980822c8d121d8d5d7d36384b7bb32da7683bd8f322b164b38714f"
     },
     "Sources/ReaderCoreBridge/Generated/ReaderProtocolModels+M3.swift": {
       "source": "bindings/ios/Sources/ReaderCoreClient/Generated/ReaderProtocolModels+M3.swift",
-      "sha256": "fae37f11bc789b857b8b7bae44f00ee8231aa3b6e6db0e0f33355d0f3416cd7b"
+      "sha256": "edadd39c3c8bd5347ba00da10be276f8282e39609d61837543895734455e3728"
     },
     "Sources/ReaderCoreBridge/Generated/ReaderProtocolModels+M4.swift": {
       "source": "bindings/ios/Sources/ReaderCoreClient/Generated/ReaderProtocolModels+M4.swift",
-      "sha256": "0873753c6a60cba5a9fd33e960ecb901fa4780b86a5aebdbcdd9d1b13f69fe6a"
+      "sha256": "1ede1549fc8dbcba264dc17f2f41ee3de4c7d2b678e0e6215a90e4c73d4a096d"
     },
     "Sources/ReaderCoreBridge/Generated/ReaderProtocolModels.swift": {
       "source": "bindings/ios/Sources/ReaderCoreClient/Generated/ReaderProtocolModels.swift",
-      "sha256": "f85c7277caa2ed9e26f078da9db6e088e5a2926e8d4f9c00d82bbae8de512584"
+      "sha256": "2639cc5375675187cb11fe3b99c6c71692748e1bf1b033ce45fc79e0dcc58802"
     },
     "Sources/ReaderDesign/Generated/ReaderDesignMetrics.swift": {
       "source": "theme/generated/ios/ReaderDesignMetrics.swift",

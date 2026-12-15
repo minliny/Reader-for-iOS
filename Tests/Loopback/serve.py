@@ -227,6 +227,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(status, PNG_1X1, "application/octet-stream")
             else:
                 self.reply(status, b"<!doctype html><p>" + bytes([0xFF, 0xFE, 0x80, 0x81]) + b"</p>", "text/html")
+        elif match := re.fullmatch(r"/host/status-binary-raw/(200|302)", path):
+            self.reply(int(match[1]), PNG_1X1, "application/octet-stream")
         elif path == "/host/import-doc":
             self.import_doc(query)
         elif path == "/host/inspect-body":

@@ -27,6 +27,17 @@ private actor OversizedMetadataHttpHost: CoreHost {
 final class Wave3AHttpClientTests: XCTestCase {
     private let base = "http://127.0.0.1:18765"
 
+    private enum RawResponseVariant: String {
+        case binary
+        case nonutf8
+    }
+
+    private struct SourceFetchHarness {
+        let runtime: CoreRuntimeActor
+        let online: OnlineReadingCoordinator
+        let source: M2BusinessFixture.Source
+    }
+
     private struct InspectedBody: Decodable {
         let method: String
         let contentType: String
@@ -389,47 +400,26 @@ final class Wave3AHttpClientTests: XCTestCase {
             _ = try await m2Import(source, with: sources)
             let online = OnlineReadingCoordinator(runtime: runtime)
 
+            let harness = SourceFetchHarness(runtime: runtime, online: online, source: source)
+
             for status in [401, 403, 503] {
-                for variant in ["binary", "nonutf8"] {
-                    let url = base + "/host/status-error-raw/\(status)/\(variant)"
-                    let raw = try await runtime.request(
-                        ReaderM2.runtimeHostSmokeHttpExecute,
-                        .init(params: .init(url: url))
+                for variant in [RawResponseVariant.binary, .nonutf8] {
+                    try await verifySourceFetchRaw(
+                        url: base + "/host/status-error-raw/\(status)/\(variant.rawValue)",
+                        status: status,
+                        variant: variant,
+                        harness: harness
                     )
-                    XCTAssertEqual(raw.value.status, Int64(status))
-                    if variant == "binary" {
-                        XCTAssertEqual(raw.value.body, "")
-                        let bytes = try XCTUnwrap(Data(base64Encoded: XCTUnwrap(raw.value.bodyBase64)))
-                        XCTAssertEqual(Array(bytes.prefix(8)), [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
-                    } else {
-                        XCTAssertNil(raw.value.bodyBase64)
-                        XCTAssertEqual(raw.value.body?.isEmpty, false)
-                    }
-
-                    do {
-                        _ = try await online.chapter(.init(
-                            sourceId: source.id,
-                            bookId: source.bookID,
-                            chapterTitle: "raw-\(status)-\(variant)",
-                            chapterIndex: 0,
-                            chapterUrl: url
-                        ))
-                        XCTFail("Core chapter fetch must reject \(status)/\(variant)")
-                    } catch let error as CoreRequestFailure {
-                        assertSourceFetchRawError(error, status: status, variant: variant, stage: "chapter")
-                    }
-
-                    do {
-                        _ = try await online.detail(.init(
-                            sourceId: source.id,
-                            book: .init(bookId: url, title: "raw-\(status)-\(variant)"),
-                            bookUrl: url
-                        ))
-                        XCTFail("Core detail fetch must reject \(status)/\(variant)")
-                    } catch let error as CoreRequestFailure {
-                        assertSourceFetchRawError(error, status: status, variant: variant, stage: "detail")
-                    }
                 }
+            }
+
+            for status in [200, 302] {
+                try await verifySourceFetchRaw(
+                    url: base + "/host/status-binary-raw/\(status)",
+                    status: status,
+                    variant: .binary,
+                    harness: harness
+                )
             }
         }
     }
@@ -597,28 +587,76 @@ final class Wave3AHttpClientTests: XCTestCase {
         }
     }
 
+    private func verifySourceFetchRaw(
+        url: String,
+        status: Int,
+        variant: RawResponseVariant,
+        harness: SourceFetchHarness
+    ) async throws {
+        let raw = try await harness.runtime.request(
+            ReaderM2.runtimeHostSmokeHttpExecute,
+            .init(params: .init(url: url))
+        )
+        XCTAssertEqual(raw.value.status, Int64(status))
+        switch variant {
+        case .binary:
+            XCTAssertEqual(raw.value.body, "")
+            let bytes = try XCTUnwrap(Data(base64Encoded: XCTUnwrap(raw.value.bodyBase64)))
+            XCTAssertEqual(Array(bytes.prefix(8)), [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+        case .nonutf8:
+            XCTAssertNil(raw.value.bodyBase64)
+            XCTAssertEqual(raw.value.body?.isEmpty, false)
+        }
+
+        do {
+            _ = try await harness.online.chapter(.init(
+                sourceId: harness.source.id,
+                bookId: harness.source.bookID,
+                chapterTitle: "raw-\(status)-\(variant.rawValue)",
+                chapterIndex: 0,
+                chapterUrl: url
+            ))
+            XCTFail("Core chapter fetch must reject \(status)/\(variant.rawValue)")
+        } catch let error as CoreRequestFailure {
+            assertSourceFetchRawError(error, status: status, variant: variant, stage: "chapter")
+        }
+
+        do {
+            _ = try await harness.online.detail(.init(
+                sourceId: harness.source.id,
+                book: .init(bookId: url, title: "raw-\(status)-\(variant.rawValue)"),
+                bookUrl: url
+            ))
+            XCTFail("Core detail fetch must reject \(status)/\(variant.rawValue)")
+        } catch let error as CoreRequestFailure {
+            assertSourceFetchRawError(error, status: status, variant: variant, stage: "detail")
+        }
+    }
+
     private func assertSourceFetchRawError(
         _ error: CoreRequestFailure,
         status: Int,
-        variant: String,
+        variant: RawResponseVariant,
         stage: String,
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
         let details = error.m2Value.details
         print(
-            "WAVE3A_SOURCE_FETCH_ERROR stage=\(stage) status=\(status) variant=\(variant) "
+            "WAVE3A_SOURCE_FETCH_ERROR stage=\(stage) status=\(status) variant=\(variant.rawValue) "
                 + "code=\(error.m2Value.code.rawValue) category=\(details?.category ?? "-") "
                 + "reason=\(details?.reason ?? "-") httpStatus=\(details?.httpStatus.map(String.init) ?? "-") "
                 + "retryable=\(error.m2Value.retryable)"
         )
-        if variant == "binary" {
+        if [200, 302].contains(status) {
             XCTAssertEqual(error.m2Value.code, .invalidParams, file: file, line: line)
             XCTAssertEqual(details?.reason, "SOURCE_HTTP_BINARY_REQUIRED", file: file, line: line)
         } else {
+            XCTAssertEqual(error.m2Value.code, .internal, file: file, line: line)
             XCTAssertEqual(details?.category, "SOURCE_HTTP_FAILED", file: file, line: line)
             XCTAssertEqual(details?.httpStatus, Int64(status), file: file, line: line)
             XCTAssertEqual(error.m2Value.retryable, status == 503, file: file, line: line)
+            XCTAssertNotEqual(details?.reason, "SOURCE_HTTP_BINARY_REQUIRED", file: file, line: line)
         }
     }
 
