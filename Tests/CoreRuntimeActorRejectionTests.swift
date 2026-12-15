@@ -3,18 +3,27 @@ import os
 @testable import ReaderCoreBridge
 import XCTest
 
-private struct HostErrorCommandEnvelope: Decodable {
+struct HostErrorCommandEnvelope: Decodable {
     let protocolVersion: Int
     let requestId: Int64
     let method: ReaderCommandMethod
     let params: M2HostErrorParams
 }
 
-private final class RejectionHookRecorder: Sendable {
+struct HostCompleteHttpCommandEnvelope: Decodable {
+    let protocolVersion: Int
+    let requestId: Int64
+    let method: ReaderCommandMethod
+    let params: M2HttpExecuteCompleteParams
+}
+
+final class RejectionHookRecorder: Sendable {
     private struct State: Sendable {
         var completeBytesCalls: Int = 0
         var sentCommands: [Data] = []
         var cancelledRequestIds: [Int64] = []
+        var ackedDeliveryIds: Set<Int64> = []
+        var ackWaiters: [Int64: [CheckedContinuation<Void, Never>]] = [:]
     }
 
     private let state = OSAllocatedUnfairLock(initialState: State())
@@ -29,6 +38,33 @@ private final class RejectionHookRecorder: Sendable {
 
     func recordCancelledRequest(_ requestId: Int64) {
         state.withLock { $0.cancelledRequestIds.append(requestId) }
+    }
+
+    func recordAcknowledge(_ deliveryId: Int64) {
+        let waiters = state.withLock { state -> [CheckedContinuation<Void, Never>] in
+            state.ackedDeliveryIds.insert(deliveryId)
+            return state.ackWaiters.removeValue(forKey: deliveryId) ?? []
+        }
+        waiters.forEach { $0.resume() }
+    }
+
+    func waitForAcknowledge(_ deliveryId: Int64) async {
+        let alreadyAcked = state.withLock { $0.ackedDeliveryIds.contains(deliveryId) }
+        if alreadyAcked {
+            return
+        }
+        await withCheckedContinuation { continuation in
+            let shouldResume = state.withLock { state -> Bool in
+                if state.ackedDeliveryIds.contains(deliveryId) {
+                    return true
+                }
+                state.ackWaiters[deliveryId, default: []].append(continuation)
+                return false
+            }
+            if shouldResume {
+                continuation.resume()
+            }
+        }
     }
 
     func completeBytesCalls() -> Int {
@@ -49,21 +85,53 @@ private final class RejectionHookRecorder: Sendable {
             try forward(requestId)
         }
     }
+
+    func acknowledgeHook() -> @Sendable (Int64) -> Void {
+        { deliveryId in
+            self.recordAcknowledge(deliveryId)
+        }
+    }
 }
 
-private final class InterceptingCoreTransport: CoreRuntimeTransport {
+final class InterceptingCoreTransport: CoreRuntimeTransport {
     struct Hooks: Sendable {
         var onCompleteBytes: (@Sendable (Int64, Int64, Data, Data, (Int64, Int64, Data, Data) throws -> Void) throws -> Void)?
         var onSend: (@Sendable (Data, (Data) throws -> Void) throws -> Void)?
         var onCancel: (@Sendable (Int64, (Int64) throws -> Void) throws -> Void)?
+        var onEvent: (@Sendable (Data, @escaping @Sendable (Data) -> Void) -> Void)?
+        var onAcknowledge: (@Sendable (Int64) -> Void)?
     }
 
     private let inner: CoreTransport
+    private let outerSink: CallbackSink
     private let hooks: Hooks
+    private let forwardTask: Task<Void, Never>?
 
     init(config: ReaderRuntimeConfig, sink: CallbackSink, hooks: Hooks) throws {
-        self.inner = try CoreTransport(config: config, sink: sink)
+        self.outerSink = sink
         self.hooks = hooks
+        if let onEvent = hooks.onEvent {
+            let (stream, continuation) = AsyncStream<Data>.makeStream(bufferingPolicy: .unbounded)
+            self.inner = try CoreTransport(config: config, sink: CallbackSink(continuation))
+            self.forwardTask = Task.detached {
+                for await bytes in stream {
+                    onEvent(bytes) { forwarded in
+                        Self.forwardToSink(forwarded, sink: sink)
+                    }
+                }
+                sink.finish()
+            }
+        } else {
+            self.inner = try CoreTransport(config: config, sink: sink)
+            self.forwardTask = nil
+        }
+    }
+
+    private static func forwardToSink(_ data: Data, sink: CallbackSink) {
+        data.withUnsafeBytes { raw in
+            guard let base = raw.bindMemory(to: UInt8.self).baseAddress, !data.isEmpty else { return }
+            sink.receive(base, count: data.count)
+        }
     }
 
     func send(_ bytes: Data) throws {
@@ -94,6 +162,7 @@ private final class InterceptingCoreTransport: CoreRuntimeTransport {
 
     func acknowledge(_ id: Int64) throws {
         try inner.acknowledge(id)
+        hooks.onAcknowledge?(id)
     }
 
     func performMangaAsset(
@@ -105,21 +174,29 @@ private final class InterceptingCoreTransport: CoreRuntimeTransport {
 
     func destroy() {
         inner.destroy()
+        if forwardTask != nil {
+            outerSink.finish()
+        }
     }
 }
 
-private actor StubRejectionHttpHost: CoreHost {
+actor StubRejectionHttpHost: CoreHost {
     nonisolated let capabilities: [ReaderHostCapability] = [.httpExecute]
 
     private let gated: Bool
+    private let replyProvider: (@Sendable (CoreNetworkHostRequest, Int64) -> CoreHostReply)?
     private var entryContinuations: [CheckedContinuation<Int64, Never>] = []
     private var arrivedOperations: [Int64] = []
     private var releaseContinuations: [Int64: CheckedContinuation<Void, Never>] = [:]
     private var discardWaiters: [(target: Int, continuation: CheckedContinuation<Void, Never>)] = []
     private(set) var discardUnsentCount = 0
 
-    init(gated: Bool = false) {
+    init(
+        gated: Bool = false,
+        replyProvider: (@Sendable (CoreNetworkHostRequest, Int64) -> CoreHostReply)? = nil
+    ) {
         self.gated = gated
+        self.replyProvider = replyProvider
     }
 
     func execute(_ request: ReaderHostRequestEvent) async -> CoreHostReply {
@@ -140,6 +217,9 @@ private actor StubRejectionHttpHost: CoreHost {
             await withCheckedContinuation { continuation in
                 releaseContinuations[operationId] = continuation
             }
+        }
+        if let replyProvider {
+            return replyProvider(request, operationId)
         }
         return .httpBytes(CoreRawHttpResponse(
             metadata: CoreRawHttpMetadata(status: 200),
@@ -199,14 +279,14 @@ final class CoreRuntimeActorRejectionTests: XCTestCase {
                 )
             },
             onSend: { data, forward in
-                if Self.isHostErrorCommand(data) {
+                if RejectionTestSupport.isHostErrorCommand(data) {
                     recorder.recordSentCommand(data)
                 }
                 try forward(data)
             }
         )
 
-        try await withInterceptedRuntime(host: host, hooks: hooks) { runtime in
+        try await RejectionTestSupport.withInterceptedRuntime(directory: try isolatedRoot(), host: host, hooks: hooks) { runtime in
             do {
                 _ = try await runtime.request(
                     ReaderM2.runtimeHostSmokeHttpExecute,
@@ -240,7 +320,7 @@ final class CoreRuntimeActorRejectionTests: XCTestCase {
 
             let discarded = await host.discardUnsentCount
             XCTAssertEqual(discarded, 0)
-            try await assertRuntimeHealthy(runtime)
+            try await RejectionTestSupport.assertRuntimeHealthy(runtime)
         }
     }
 
@@ -260,14 +340,14 @@ final class CoreRuntimeActorRejectionTests: XCTestCase {
                 try forward(requestId, operationId, metadata, body)
             },
             onSend: { data, forward in
-                if Self.isHostErrorCommand(data) {
+                if RejectionTestSupport.isHostErrorCommand(data) {
                     recorder.recordSentCommand(data)
                 }
                 try forward(data)
             }
         )
 
-        try await withInterceptedRuntime(host: host, hooks: hooks) { runtime in
+        try await RejectionTestSupport.withInterceptedRuntime(directory: try isolatedRoot(), host: host, hooks: hooks) { runtime in
             let cases: [(CoreSendRejectionStatus, String)] = [
                 (.invalidCommand, "invalid command"),
                 (.resourceExhausted, "resource exhausted"),
@@ -316,7 +396,7 @@ final class CoreRuntimeActorRejectionTests: XCTestCase {
             XCTAssertEqual(healthyResponse.value.status, 200)
             let discarded = await host.discardUnsentCount
             XCTAssertEqual(discarded, 0)
-            try await assertRuntimeHealthy(runtime)
+            try await RejectionTestSupport.assertRuntimeHealthy(runtime)
         }
     }
 
@@ -332,7 +412,7 @@ final class CoreRuntimeActorRejectionTests: XCTestCase {
                 )
             },
             onSend: { data, forward in
-                if Self.isHostErrorCommand(data) {
+                if RejectionTestSupport.isHostErrorCommand(data) {
                     throw CoreBridgeFailure.native(
                         operation: "rc_runtime_send",
                         status: CoreSendRejectionStatus.busy.rawStatus,
@@ -344,8 +424,8 @@ final class CoreRuntimeActorRejectionTests: XCTestCase {
             onCancel: recorder.cancelHook()
         )
 
-        try await withInterceptedRuntime(host: host, hooks: hooks) { runtime in
-            let dispatched = try await launchDispatchedRequest(runtime: runtime, url: stubRequestURL)
+        try await RejectionTestSupport.withInterceptedRuntime(directory: try isolatedRoot(), host: host, hooks: hooks) { runtime in
+            let dispatched = try await RejectionTestSupport.launchDispatchedRequest(runtime: runtime, url: stubRequestURL)
             do {
                 _ = try await dispatched.task.value
                 XCTFail("Secondary host.error send failure must cancel the operation")
@@ -357,7 +437,7 @@ final class CoreRuntimeActorRejectionTests: XCTestCase {
             await host.waitForDiscard(count: 1)
             let discarded = await host.discardUnsentCount
             XCTAssertEqual(discarded, 1)
-            try await assertRuntimeHealthy(runtime)
+            try await RejectionTestSupport.assertRuntimeHealthy(runtime)
         }
     }
 
@@ -373,8 +453,8 @@ final class CoreRuntimeActorRejectionTests: XCTestCase {
             onCancel: recorder.cancelHook()
         )
 
-        try await withInterceptedRuntime(host: host, hooks: hooks) { runtime in
-            let dispatched = try await launchDispatchedRequest(runtime: runtime, url: stubRequestURL)
+        try await RejectionTestSupport.withInterceptedRuntime(directory: try isolatedRoot(), host: host, hooks: hooks) { runtime in
+            let dispatched = try await RejectionTestSupport.launchDispatchedRequest(runtime: runtime, url: stubRequestURL)
             let operationId = await host.waitForEntry()
             try await runtime.cancel(dispatched.owner)
             await host.release(operationId: operationId)
@@ -391,7 +471,7 @@ final class CoreRuntimeActorRejectionTests: XCTestCase {
             let discarded = await host.discardUnsentCount
             XCTAssertEqual(discarded, 1)
             XCTAssertEqual(recorder.cancelledRequestIds(), [dispatched.owner.requestId])
-            try await assertRuntimeHealthy(runtime)
+            try await RejectionTestSupport.assertRuntimeHealthy(runtime)
         }
     }
 
@@ -413,12 +493,12 @@ final class CoreRuntimeActorRejectionTests: XCTestCase {
             onCancel: recorder.cancelHook()
         )
 
-        try await withInterceptedRuntime(host: host, hooks: hooks) { runtime in
-            let reqA = try await launchDispatchedRequest(runtime: runtime, url: stubRequestURL + "?req=a")
+        try await RejectionTestSupport.withInterceptedRuntime(directory: try isolatedRoot(), host: host, hooks: hooks) { runtime in
+            let reqA = try await RejectionTestSupport.launchDispatchedRequest(runtime: runtime, url: stubRequestURL + "?req=a")
             let opIdA = await host.waitForEntry()
             rejectedOperation.withLock { $0 = opIdA }
 
-            let reqB = try await launchDispatchedRequest(runtime: runtime, url: stubRequestURL + "?req=b")
+            let reqB = try await RejectionTestSupport.launchDispatchedRequest(runtime: runtime, url: stubRequestURL + "?req=b")
             let opIdB = await host.waitForEntry()
 
             await host.release(operationId: opIdA)
@@ -438,24 +518,48 @@ final class CoreRuntimeActorRejectionTests: XCTestCase {
             XCTAssertEqual(responseB.value.status, 200)
             XCTAssertEqual(responseB.value.body, "ok")
 
-            try await assertRuntimeHealthy(runtime)
+            try await RejectionTestSupport.assertRuntimeHealthy(runtime)
         }
     }
+}
 
-    private nonisolated static func isHostErrorCommand(_ data: Data) -> Bool {
+enum RejectionTestSupport {
+    static let stubRequestURL = "http://127.0.0.1/host/document"
+
+    static func isHostErrorCommand(_ data: Data) -> Bool {
         (try? JSONDecoder().decode(HostErrorCommandEnvelope.self, from: data).method) == .hostError
     }
 
-    private func assertRuntimeHealthy(
+    static func isHostCompleteCommand(_ data: Data) -> Bool {
+        (try? JSONDecoder().decode(HostCompleteHttpCommandEnvelope.self, from: data).method) == .hostComplete
+    }
+
+    @MainActor
+    static func assertNoPendingHostOperations(
         _ runtime: CoreRuntimeActor,
         file: StaticString = #filePath,
         line: UInt = #line
     ) async throws {
-        let info = try await runtime.request(ReaderM1.coreInfo, .init())
-        XCTAssertEqual(info.value.sqliteUserVersion, 50, file: file, line: line)
+        let status = try await runtime.request(ReaderM1.runtimeStatus, .init(includeCapacity: true)).value
+        XCTAssertEqual(status.pendingHostOperationCount, 0, file: file, line: line)
+        XCTAssertTrue(status.pendingHostOperations.isEmpty, file: file, line: line)
+        XCTAssertEqual(status.activeRequestCount, 0, file: file, line: line)
+        XCTAssertTrue(status.activeRequestIds.isEmpty, file: file, line: line)
     }
 
-    private func launchDispatchedRequest(
+    @MainActor
+    static func assertRuntimeHealthy(
+        _ runtime: CoreRuntimeActor,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) async throws {
+        let info = try await runtime.request(ReaderM1.coreInfo, .init()).value
+        XCTAssertEqual(info.sqliteUserVersion, 50, file: file, line: line)
+        try await assertNoPendingHostOperations(runtime, file: file, line: line)
+    }
+
+    @MainActor
+    static func launchDispatchedRequest(
         runtime: CoreRuntimeActor,
         url: String
     ) async throws -> (owner: CoreOperationID, task: Task<CoreOperation<M2HostHttpResponse>, any Error>) {
@@ -484,12 +588,13 @@ final class CoreRuntimeActorRejectionTests: XCTestCase {
         return (owner, task)
     }
 
-    private func withInterceptedRuntime(
+    @MainActor
+    static func withInterceptedRuntime(
+        directory: URL,
         host: any CoreHost,
         hooks: InterceptingCoreTransport.Hooks,
         _ exercise: (CoreRuntimeActor) async throws -> Void
     ) async throws {
-        let directory = try isolatedRoot()
         defer { try? FileManager.default.removeItem(at: directory) }
         let runtime = try await CoreRuntimeActor.open(
             config: ReaderRuntimeConfig(dataDirectory: directory.path, freshStorageFormat: .library50),

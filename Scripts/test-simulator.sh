@@ -316,6 +316,12 @@ case "$mode" in
         -only-testing:ReaderAppTests/CoreRuntimeActorRejectionTests/testSecondaryHostErrorSendFailureCancelsOperationAndPreservesRuntime
         -only-testing:ReaderAppTests/CoreRuntimeActorRejectionTests/testAlreadyCancelledRequestDropsLateHttpReplyWithoutCallingCompleteBytes
         -only-testing:ReaderAppTests/CoreRuntimeActorRejectionTests/testProtocolErrorWhenUncancelledCancelsOperationWithoutTearingDownOtherRequests
+        -only-testing:ReaderAppTests/CoreRuntimeActorHttpJsonRejectionTests/testConcurrentHttpJsonBinaryPayloadBusyPreservesRuntimeAndSiblingRequest
+        -only-testing:ReaderAppTests/CoreRuntimeActorHttpJsonRejectionTests/testConcurrentHttpJsonBinaryPayloadInvalidAndExhaustedPreservesRuntimeAndSiblingRequest
+        -only-testing:ReaderAppTests/CoreRuntimeActorHttpJsonRejectionTests/testConcurrentHttpJsonBusyWithSecondaryHostErrorBusyCancelsOperationAndPreservesSiblingRequest
+        -only-testing:ReaderAppTests/CoreRuntimeActorHttpJsonRejectionTests/testConcurrentNetworkFailureSendBusyAvoidsRecursionCancelsAndPreservesSiblingRequest
+        -only-testing:ReaderAppTests/CoreRuntimeActorHttpJsonRejectionTests/testConcurrentAsyncControlErrorBeforeCancelTerminalPreservesRuntimeAndSiblingRequest
+        -only-testing:ReaderAppTests/CoreRuntimeActorHttpJsonRejectionTests/testConcurrentCancelTerminalBeforeLateAsyncControlErrorPreservesRuntimeAndSiblingRequest
       )
     elif [[ "$mode" == m2edit ]]; then
       tests=(-only-testing:ReaderAppTests/M2BusinessJourneyTests/test05ConditionalSourceEditConflictsAndPreservesRules)

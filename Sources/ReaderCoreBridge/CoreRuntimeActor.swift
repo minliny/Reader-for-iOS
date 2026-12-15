@@ -33,12 +33,6 @@ public struct CoreRequestFailure: Error, Sendable {
     }
 }
 
-public struct CoreHostControlRejection: Error, Sendable {
-    public let owner: CoreOperationID
-    public let control: CoreOperationID
-    public let value: ReaderM1Error
-}
-
 public enum CoreHostReply: Sendable {
     case echo(M1HostEchoData)
     case time(HostTimeNowResponse)
@@ -303,12 +297,13 @@ public actor CoreRuntimeActor {
                 guard route.type == "error", let deliveryId = route.deliveryId, deliveryId > 0 else {
                     throw CoreBridgeFailure.invalidEvent
                 }
-                let rejection = try decoder.decode(ReaderM1ErrorEvent.self, from: bytes)
+                _ = try decoder.decode(ReaderM1ErrorEvent.self, from: bytes)
                 try transport.acknowledge(deliveryId)
                 totals.acknowledgementCount += 1
-                if pending[owner] != nil {
-                    throw CoreHostControlRejection(owner: owner, control: id, value: rejection.error)
+                if pending[owner] != nil, !cancelled.contains(owner) {
+                    try cancelLiveOperation(owner, transport: transport)
                 }
+                finishCloseIfDrained()
                 return
             }
             let terminal: Terminal
@@ -363,113 +358,130 @@ public actor CoreRuntimeActor {
             totals.acknowledgementCount += 1
             guard pending[work.owner] != nil, !cancelled.contains(work.owner) else { return false }
             let control = allocateOperationID()
-            if case .httpBytes(let raw) = reply {
-                return respondHttpBytes(
-                    raw,
+            let context = HostControlContext(
+                transport: transport,
+                control: control,
+                owner: work.owner,
+                operationId: operationId
+            )
+            switch reply {
+            case .httpBytes(let raw):
+                let metadata = try JSONEncoder().encode(raw.metadata)
+                return try sendHttpControl(context) {
+                    try transport.completeHostRequestBytes(
+                        requestId: control.requestId,
+                        operationId: operationId,
+                        metadata: metadata,
+                        body: raw.body
+                    )
+                }
+            case .http:
+                let encoded = try reply.encode(requestId: control.requestId, operationId: operationId)
+                return try sendHttpControl(context) {
+                    try transport.send(encoded)
+                }
+            case .networkFailure:
+                let encoded = try reply.encode(requestId: control.requestId, operationId: operationId)
+                return try sendNetworkFailureControl(
+                    encoded,
                     transport: transport,
                     control: control,
-                    owner: work.owner,
-                    operationId: operationId
+                    owner: work.owner
                 )
+            case .echo, .time, .failure, .cookieGet, .cookieSet, .webView, .media, .mangaInput, .mangaOutput:
+                let encoded = try reply.encode(requestId: control.requestId, operationId: operationId)
+                // Accepted control commands emit only the original request's
+                // terminal. A rejected control can emit its own error receipt.
+                hostControls[control] = work.owner
+                try transport.send(encoded)
+                return true
             }
-            let encoded = try reply.encode(requestId: control.requestId, operationId: operationId)
-            // Accepted control commands emit only the original request's
-            // terminal. A rejected control can emit its own error receipt.
-            hostControls[control] = work.owner
-            try transport.send(encoded)
-            return true
         } catch {
             stop(fault: error)
             return false
         }
     }
 
-    private enum HttpBytesRejectionKind {
+    private enum HttpRejectionKind {
         case busy
         case invalid
     }
 
-    private func respondHttpBytes(
-        _ raw: CoreRawHttpResponse,
+    private struct HostControlContext {
+        let transport: any CoreRuntimeTransport
+        let control: CoreOperationID
+        let owner: CoreOperationID
+        let operationId: Int64
+    }
+
+    private func sendHttpControl(
+        _ context: HostControlContext,
+        send: () throws -> Void
+    ) throws -> Bool {
+        hostControls[context.control] = context.owner
+        do {
+            try send()
+            return true
+        } catch let failure as CoreBridgeFailure {
+            guard case .native(_, let status, let diagnostic) = failure else {
+                throw failure
+            }
+            switch CoreSendRejectionStatus(rawStatus: status) {
+            case .protocolError?:
+                hostControls.removeValue(forKey: context.control)
+                try cancelLiveOperation(context.owner, transport: context.transport)
+                return false
+            case .busy?:
+                return try sendRejectedHttpFailure(kind: .busy, context: context, diagnostic: diagnostic)
+            case .invalidCommand?, .resourceExhausted?:
+                return try sendRejectedHttpFailure(kind: .invalid, context: context, diagnostic: diagnostic)
+            case nil:
+                throw failure
+            }
+        }
+    }
+
+    private func sendNetworkFailureControl(
+        _ encoded: Data,
         transport: any CoreRuntimeTransport,
         control: CoreOperationID,
-        owner: CoreOperationID,
-        operationId: Int64
-    ) -> Bool {
+        owner: CoreOperationID
+    ) throws -> Bool {
+        hostControls[control] = owner
         do {
-            let metadata = try JSONEncoder().encode(raw.metadata)
-            hostControls[control] = owner
-            do {
-                try transport.completeHostRequestBytes(
-                    requestId: control.requestId,
-                    operationId: operationId,
-                    metadata: metadata,
-                    body: raw.body
-                )
-                return true
-            } catch let failure as CoreBridgeFailure {
-                guard case .native(_, let status, let diagnostic) = failure else {
-                    throw failure
-                }
-                switch CoreSendRejectionStatus(rawStatus: status) {
-                case .protocolError?:
-                    hostControls.removeValue(forKey: control)
-                    try cancelLiveOperation(owner, transport: transport)
-                    return false
-                case .busy?:
-                    return try sendRejectedHttpBytesFailure(
-                        kind: .busy,
-                        transport: transport,
-                        control: control,
-                        owner: owner,
-                        operationId: operationId,
-                        diagnostic: diagnostic
-                    )
-                case .invalidCommand?, .resourceExhausted?:
-                    return try sendRejectedHttpBytesFailure(
-                        kind: .invalid,
-                        transport: transport,
-                        control: control,
-                        owner: owner,
-                        operationId: operationId,
-                        diagnostic: diagnostic
-                    )
-                case nil:
-                    throw failure
-                }
+            try transport.send(encoded)
+            return true
+        } catch let failure as CoreBridgeFailure {
+            guard case .native(_, let status, _) = failure,
+                  CoreSendRejectionStatus(rawStatus: status) != nil else {
+                throw failure
             }
-        } catch {
-            stop(fault: error)
+            hostControls.removeValue(forKey: control)
+            try cancelLiveOperation(owner, transport: transport)
             return false
         }
     }
 
-    private func sendRejectedHttpBytesFailure(
-        kind: HttpBytesRejectionKind,
-        transport: any CoreRuntimeTransport,
-        control: CoreOperationID,
-        owner: CoreOperationID,
-        operationId: Int64,
+    private func sendRejectedHttpFailure(
+        kind: HttpRejectionKind,
+        context: HostControlContext,
         diagnostic: String
     ) throws -> Bool {
-        hostControls.removeValue(forKey: control)
+        hostControls.removeValue(forKey: context.control)
         let failureControl = allocateOperationID()
         let message = diagnostic.isEmpty ? "Host HTTP response rejected by Core" : diagnostic
-        let failureReply = Self.rejectedHttpBytesFailure(
+        let failureReply = Self.rejectedHttpFailure(
             kind: kind,
-            operationId: operationId,
+            operationId: context.operationId,
             message: message
         )
-        let encoded = try failureReply.encode(requestId: failureControl.requestId, operationId: operationId)
-        hostControls[failureControl] = owner
-        do {
-            try transport.send(encoded)
-            return true
-        } catch {
-            hostControls.removeValue(forKey: failureControl)
-            try cancelLiveOperation(owner, transport: transport)
-            return false
-        }
+        let encoded = try failureReply.encode(requestId: failureControl.requestId, operationId: context.operationId)
+        return try sendNetworkFailureControl(
+            encoded,
+            transport: context.transport,
+            control: failureControl,
+            owner: context.owner
+        )
     }
 
     private func cancelLiveOperation(_ owner: CoreOperationID, transport: any CoreRuntimeTransport) throws {
@@ -480,8 +492,8 @@ public actor CoreRuntimeActor {
         }
     }
 
-    private static func rejectedHttpBytesFailure(
-        kind: HttpBytesRejectionKind,
+    private static func rejectedHttpFailure(
+        kind: HttpRejectionKind,
         operationId: Int64,
         message: String
     ) -> CoreHostReply {
